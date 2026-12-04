@@ -351,13 +351,12 @@ These are intended benefits. Their measurable impact still needs to be evaluated
 
 ## Team
 
-RoadRescue is being built by a student engineering team. Members and their responsibilities will be listed here once roles are finalized.
+RoadRescue is being built by a student engineering team.
 
-<!--
-| Name | Role | GitHub |
-|---|---|---|
-| Name | Detection model | @username |
--->
+| Name |
+|---|
+| Mohamed Ghrabawy |
+| Abdullah MoMasoud |
 
 ## Contributing
 
