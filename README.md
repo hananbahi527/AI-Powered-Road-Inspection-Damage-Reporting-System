@@ -48,7 +48,6 @@
 - [Privacy and responsible use](#privacy-and-responsible-use)
 - [Sustainability relevance](#sustainability-relevance)
 - [Team](#team)
-- [Contributing](#contributing)
 - [License](#license)
 - [Project information](#project-information)
 
@@ -349,26 +348,15 @@ RoadRescue supports sustainable infrastructure goals by aiming to:
 
 These are intended benefits. Their measurable impact still needs to be evaluated through testing and real-world validation.
 
-## Team
+## Project Team
 
-RoadRescue is being built by a student engineering team.
+RoadRescue is developed by a three-member student engineering team.
 
-| Team Member | Role | GitHub Profile |
+| Name | Responsibility | GitHub |
 |---|---|---|
-| [Hanan Bahi](https://github.com/hananbahi527) | Team Lead | [@hananbahi527](https://github.com/hananbahi527) |
-| [Mohamed Ghrabawy](https://github.com/M-Ghrabawy) | Team Member | [@M-Ghrabawy](https://github.com/M-Ghrabawy) |
-| [Abdullah MoMasoud](https://github.com/AbdullahMoMasoud) | Team Member | [@AbdullahMoMasoud](https://github.com/AbdullahMoMasoud) |
-
-## Contributing
-
-Contributions are welcome. Please keep them within the current MVP scope.
-
-1. **Team members:** create a branch from `main` (for example, `feature/duplicate-check`). **External contributors:** fork the repository first.
-2. Make a focused change, with documentation for anything new.
-3. Add or update tests where applicable.
-4. Open a pull request that describes the change and how you validated it.
-
-Please open an issue to discuss any architectural change before implementing it.
+| **[Hanan Bahi](https://github.com/hananbahi527)** | Project Lead | [hananbahi527](https://github.com/hananbahi527) |
+| **[Mohamed Ghrabawy](https://github.com/M-Ghrabawy)** | Project Team Member | [M-Ghrabawy](https://github.com/M-Ghrabawy) |
+| **[Abdullah MoMasoud](https://github.com/AbdullahMoMasoud)** | Project Team Member | [AbdullahMoMasoud](https://github.com/AbdullahMoMasoud) |
 
 ## License
 
