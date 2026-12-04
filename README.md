@@ -1,355 +1,264 @@
-# 🚧 RoadRescue
-### AI-Powered Road Inspection & Damage Reporting System
-
+<!-- Project banner -->
 <p align="center">
-  <strong>Turning road damage reports into actionable infrastructure insights.</strong>
+  <img src="docs/assets/roadrescue-banner.svg" alt="RoadRescue — AI-Powered Road Inspection and Damage Reporting System" width="100%" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Project-Under%20Development-orange?style=for-the-badge" alt="Project Status"/>
-  <img src="https://img.shields.io/badge/Track-Agentic%20AI-blue?style=for-the-badge" alt="Agentic AI"/>
-  <img src="https://img.shields.io/badge/Focus-Sustainable%20Infrastructure-green?style=for-the-badge" alt="Sustainable Infrastructure"/>
+  <a href="https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System">
+    <img src="https://img.shields.io/badge/Project-RoadRescue-102A3A?style=for-the-badge" alt="RoadRescue" />
+  </a>
+  <img src="https://img.shields.io/badge/Status-Under%20Development-D97706?style=for-the-badge" alt="Under Development" />
+  <img src="https://img.shields.io/badge/Focus-Sustainable%20Infrastructure-16866A?style=for-the-badge" alt="Sustainable Infrastructure" />
+  <img src="https://img.shields.io/badge/Track-Agentic%20AI-356AC3?style=for-the-badge" alt="Agentic AI" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python"/>
-  <img src="https://img.shields.io/badge/OpenCV-Computer%20Vision-5C3EE8?logo=opencv&logoColor=white" alt="OpenCV"/>
-  <img src="https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white" alt="FastAPI"/>
-  <img src="https://img.shields.io/badge/AI-Agentic%20Systems-purple" alt="AI Agents"/>
-  <img src="https://img.shields.io/badge/License-MIT-lightgrey.svg" alt="MIT License"/>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11 or later" /></a>
+  <a href="https://opencv.org/"><img src="https://img.shields.io/badge/Computer%20Vision-OpenCV-5C3EE8?logo=opencv&logoColor=white" alt="OpenCV" /></a>
+  <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI" /></a>
+  <a href="https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System"><img src="https://img.shields.io/badge/Repository-GitHub-181717?logo=github&logoColor=white" alt="GitHub repository" /></a>
+</p>
+
+<p align="center">
+  <strong>Detect. Locate. Identify duplicates.</strong><br />
+  An AI-assisted workflow for more structured and efficient road-damage reporting.
 </p>
 
 ---
 
-## 📌 Overview
+## Overview
 
-**RoadRescue** is an AI-powered road inspection and damage reporting system designed to improve how road infrastructure problems are identified, documented, and monitored.
+**RoadRescue** is an AI-powered road inspection and damage-reporting project focused on improving how road defects are detected, documented, and organized.
 
-Road damage such as potholes and surface cracks can create serious safety risks, disrupt transportation, and lead to costly infrastructure deterioration when left unaddressed.
+Road damage—including potholes and surface cracks—can affect road safety, transportation efficiency, and infrastructure durability. Conventional reporting workflows may rely on manual inspection and fragmented submissions, making it difficult to maintain a consistent view of reported issues.
 
-Traditional road inspection processes often depend on manual reporting and inspection, making it difficult to process large numbers of reports efficiently and identify recurring problems.
+RoadRescue aims to connect computer-vision-based damage detection with geographical reporting and duplicate identification. The initial development scope is intentionally limited to three capabilities that form the project's minimum viable product (MVP).
 
-RoadRescue aims to simplify this process by combining **Computer Vision, AI-powered analysis, and location-based reporting** into one integrated platform.
+> **Project status:** RoadRescue is under active development. The features and architecture described below define the intended MVP; they should not be interpreted as completed functionality until implementation and testing are documented.
 
-Our goal is to transform unstructured road damage reports into organized, actionable infrastructure information.
+## Problem
 
-## 🎯 Problem Statement
+Road inspection and reporting workflows can encounter several operational challenges:
 
-Road maintenance authorities face several challenges:
+- **Manual identification:** Reviewing road images and documenting visible defects can require substantial human effort.
+- **Fragmented records:** Reports submitted through different channels may be difficult to consolidate.
+- **Insufficient location context:** A damage report is less useful when its geographical location is missing or imprecise.
+- **Duplicate submissions:** Multiple reports may describe the same physical defect, creating redundant records and review effort.
 
-- **Manual inspection:** Identifying and documenting road damage requires significant time and human effort.
-- **Scattered reports:** Damage reports may come from different sources and remain difficult to organize.
-- **Limited visibility:** Without accurate location information, identifying and tracking reported damage becomes challenging.
-- **Duplicate reports:** Multiple people may report the same road damage, creating redundant records and unnecessary investigation.
+RoadRescue addresses these challenges by structuring the reporting process around image analysis, location data, and duplicate checks.
 
-These challenges make road monitoring less efficient and delay the identification of infrastructure problems.
+## Initial MVP Scope
 
-## 💡 Our Solution
+The first release is focused on the following three features.
 
-RoadRescue introduces an intelligent workflow that processes road damage reports using AI.
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <h3>01 · Damage Detection</h3>
+      <img src="https://img.shields.io/badge/Computer-Vision-5C3EE8?style=flat-square" alt="Computer Vision" />
+      <p>Analyze submitted road images and classify supported damage types, such as potholes and cracks.</p>
+    </td>
+    <td width="33%" align="center">
+      <h3>02 · Location Mapping</h3>
+      <img src="https://img.shields.io/badge/Geospatial-Reporting-16866A?style=flat-square" alt="Geospatial Reporting" />
+      <p>Associate reports with supplied GPS coordinates and display them on an interactive map.</p>
+    </td>
+    <td width="33%" align="center">
+      <h3>03 · Duplicate Identification</h3>
+      <img src="https://img.shields.io/badge/Record-Matching-D97706?style=flat-square" alt="Record Matching" />
+      <p>Compare report location and damage information to flag potentially duplicated submissions.</p>
+    </td>
+  </tr>
+</table>
 
-Users can submit road images, which are analyzed by a Computer Vision model to identify and classify visible road damage.
+### 1. AI-Based Road Damage Detection
 
-The system then organizes detected damage geographically and identifies potentially duplicate reports, helping create a more structured and reliable road inspection database.
+The detection component will process uploaded road images using a computer vision model.
 
-Rather than simply detecting damage, RoadRescue is designed around a broader vision of intelligent infrastructure monitoring.
+Planned capabilities:
+- Detect visible road damage in supported image inputs.
+- Classify detected defects into supported categories.
+- Return model confidence information alongside detection results.
 
----
+### 2. Location-Based Damage Mapping
 
-## ✨ Core Features — Initial Development Scope
+Each report will be associated with geographical information supplied with the submission.
 
-The initial prototype focuses on three core features to establish a functional foundation.
+Planned capabilities:
+- Store latitude and longitude with the report.
+- Display reports on an interactive map.
+- Support geographical exploration of reported defects.
 
-### 1. 🔍 AI-Based Road Damage Detection
+**Location data note:** Image-based damage detection does not, by itself, establish the image's GPS location. Coordinates must be supplied through device metadata or the reporting workflow. Dataset images without location metadata will require separately provided or clearly labelled demonstration coordinates.
 
-Analyze uploaded road images using Computer Vision techniques.
+### 3. Duplicate Report Identification
 
-**Key capabilities:**
-- Detect visible road damage.
-- Classify damage into supported categories.
-- Identify potholes and different types of cracks.
-- Display detection results and model confidence scores.
+The reporting component will compare incoming submissions with existing records to identify possible duplicates.
 
-### 2. 📍 Location-Based Damage Mapping
+Planned capabilities:
+- Compare geographical proximity.
+- Compare predicted damage categories and available report attributes.
+- Flag likely matches for review rather than silently discarding submissions.
 
-Associate road damage reports with geographical locations and visualize them on an interactive map.
+## System Architecture
 
-**Key capabilities:**
-- Store GPS coordinates with each report.
-- Display reported damage on an interactive map.
-- Organize reports by geographical location.
-- Allow users to explore reported road damage.
+The following diagram illustrates the proposed MVP architecture. It is a design reference and will be updated as implementation decisions are finalized.
 
-### 3. 🔄 Duplicate Report Identification
+<p align="center">
+  <img src="docs/assets/roadrescue-architecture.svg" alt="RoadRescue initial MVP architecture diagram" width="100%" />
+</p>
 
-Identify potentially repeated reports referring to the same road damage.
-
-**Key capabilities:**
-- Compare geographical proximity between reports.
-- Analyze damage categories and report information.
-- Identify potentially overlapping reports.
-- Reduce redundant records and improve reporting consistency.
-
-> **Development priority:** These three features form the initial MVP. Advanced maintenance prioritization, budget optimization, crew allocation, and automated work-order management are reserved for future development.
-
----
-
-## 🧠 System Architecture
-
-RoadRescue follows a modular architecture that separates image analysis, report management, geographical visualization, and intelligent processing.
+### Report Processing Workflow
 
 ```mermaid
 flowchart TD
-    A["📷 User Uploads Road Image"] --> B["Backend API"]
-    B --> C["Computer Vision Engine"]
-    C --> D["Damage Detection & Classification"]
-    D --> E["Damage Report Database"]
-    E --> F["Location Mapping"]
-    E --> G["Duplicate Report Identification"]
-    F --> H["Interactive Dashboard"]
-    G --> H
-    H --> I["Organized Road Damage Insights"]
-
-    style A fill:#2563eb,color:#fff
-    style C fill:#7c3aed,color:#fff
-    style H fill:#059669,color:#fff
+    A["Road image and location submitted"] --> B["API validation"]
+    B --> C["Computer vision inference"]
+    C --> D{"Damage detected?"}
+    D -->|No| E["Return detection result"]
+    D -->|Yes| F["Create structured report"]
+    F --> G["Store report and coordinates"]
+    G --> H["Compare with existing reports"]
+    H --> I{"Potential duplicate?"}
+    I -->|Yes| J["Flag for review"]
+    I -->|No| K["Register as a new report"]
+    J --> L["Update map and dashboard"]
+    K --> L
 ```
 
-### Agentic AI Direction
+## Technology Direction
 
-RoadRescue is designed to evolve beyond conventional image classification.
+The following stack is under consideration for the MVP. Final selections will depend on model compatibility, implementation effort, and integration testing.
 
-Its planned intelligent agent will coordinate specialized tools to analyze incoming reports, retrieve relevant records, investigate potential duplicates, and explain its findings.
+| Area | Candidate technology | Intended role |
+|---|---|---|
+| Core development | Python 3.11+ | Application logic and data processing |
+| Image processing | OpenCV | Image preprocessing |
+| Damage detection | YOLO or another suitable pretrained detector | Object detection and classification |
+| API | FastAPI | Report submission and backend endpoints |
+| Initial storage | SQLite | Structured report persistence |
+| Dashboard | Streamlit | Report review and visualization |
+| Mapping | Folium | Interactive geographical map |
+| Collaboration | Git and GitHub | Version control and team workflow |
 
-For the initial MVP, the priority is to establish reliable detection, mapping, and duplicate identification before introducing more advanced autonomous decision-making capabilities.
+## Repository Structure
 
----
-
-## ⚙️ Technology Stack
-
-The following technologies are proposed for the initial implementation.
-
-| Technology | Purpose |
-|---|---|
-| Python | Core development and data processing |
-| OpenCV | Image processing |
-| YOLO / Pretrained Detection Model | Road damage detection |
-| FastAPI | Backend API |
-| SQLite | Initial report storage |
-| Streamlit | Interactive dashboard |
-| Folium | Geographical visualization |
-| Git & GitHub | Version control and collaboration |
-
-The final model and framework choices may be adjusted during development based on performance and integration requirements.
-
----
-
-## 🔄 Application Workflow
-
-```mermaid
-flowchart TD
-    A["Start"] --> B["Upload Road Image"]
-    B --> C["Process Image"]
-    C --> D["Detect Road Damage"]
-    D --> E{"Damage Detected?"}
-    E -->|No| F["Return No Detection"]
-    E -->|Yes| G["Extract Damage Information"]
-    G --> H["Attach Location Data"]
-    H --> I["Check Existing Reports"]
-    I --> J{"Potential Duplicate?"}
-    J -->|Yes| K["Flag Existing / Similar Report"]
-    J -->|No| L["Create New Damage Report"]
-    K --> M["Update Dashboard"]
-    L --> M
-    M --> N["Display Results on Map"]
-```
-
----
-
-## 📂 Project Structure
-
-The repository is intended to follow a modular and maintainable structure.
+The repository is expected to adopt a modular structure as implementation progresses.
 
 ```text
-RoadRescue/
-│
+.
 ├── app/
-│   ├── api/
-│   │   └── routes.py
-│   │
-│   ├── detection/
-│   │   ├── detector.py
-│   │   └── image_processing.py
-│   │
-│   ├── reports/
-│   │   ├── report_manager.py
-│   │   └── duplicate_detection.py
-│   │
-│   ├── mapping/
-│   │   └── map_visualization.py
-│   │
+│   ├── api/                 # API routes and request handling
+│   ├── detection/           # Image processing and damage detection
+│   ├── reports/             # Report management and duplicate checks
+│   ├── mapping/             # Geographical visualization
 │   └── main.py
-│
-├── dashboard/
-│   └── dashboard.py
-│
-├── data/
-│   └── README.md
-│
-├── models/
-│   └── README.md
-│
-├── tests/
-│   ├── test_detection.py
-│   ├── test_reports.py
-│   └── test_duplicates.py
-│
+├── dashboard/               # User-facing report dashboard
+├── data/                    # Dataset documentation and metadata
+├── models/                  # Model configuration and documentation
+├── tests/                   # Automated tests
 ├── docs/
-│   └── architecture.md
-│
+│   └── assets/              # Repository visuals and diagrams
 ├── .gitignore
-├── requirements.txt
-├── LICENSE
-└── README.md
+├── README.md
+└── requirements.txt         # To be added when dependencies are selected
 ```
 
-*Note: This is the proposed structure. Directories and modules will be added as implementation progresses.*
+*This is the planned structure. Files and directories will be added as their corresponding components are implemented.*
 
----
+## Getting Started
 
-## 🚀 Getting Started
+The application setup instructions will be published once the initial implementation and dependency list are available.
 
 ### Prerequisites
 
-Make sure you have the following installed:
-
-- Python 3.11 or later
 - Git
+- Python 3.11 or later
 - pip
 
-### 1. Clone the repository
+### Clone the repository
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/RoadRescue.git
-cd RoadRescue
+git clone https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System.git
+cd AI-Powered-Road-Inspection-Damage-Reporting-System
 ```
 
-### 2. Create a virtual environment
+### Create a virtual environment
 
-**Windows:**
+**Windows (PowerShell)**
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\Activate.ps1
 ```
 
-**Linux / macOS:**
+**Linux / macOS**
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Install dependencies
+*Dependency installation and application run commands will be added after the project configuration and entry point are in place.*
 
-```bash
-pip install -r requirements.txt
-```
+## Development Roadmap
 
-### 4. Run the application
-
-The exact run commands will be added as the application modules are implemented.
-
----
-
-## 🗺️ Development Roadmap
-
-| Phase | Milestone | Status |
+| Milestone | Scope | Status |
 |---|---|---|
-| 01 | Project planning and architecture | 🟡 In Progress |
-| 02 | Road damage detection | ⚪ Planned |
-| 03 | Location-based damage mapping | ⚪ Planned |
-| 04 | Duplicate report identification | ⚪ Planned |
-| 05 | System integration and testing | ⚪ Planned |
-| 06 | AI Agent integration and expansion | 🔵 Future |
-| 07 | Maintenance prioritization and optimization | 🔵 Future |
+| Project definition | Problem statement and MVP scope | In progress |
+| Damage detection | Image inference and damage classification | Planned |
+| Location mapping | Coordinate storage and interactive map | Planned |
+| Duplicate identification | Similarity checks across existing reports | Planned |
+| Integration and validation | Connect modules and test end-to-end workflow | Planned |
+| Agentic capabilities | Tool orchestration and explainable investigation | Future direction |
 
-### Future Development
+### Potential Future Extensions
 
-After completing the initial MVP, RoadRescue may expand to include:
+The following capabilities are outside the initial three-feature MVP and may be considered after its completion:
 
-- AI-assisted damage severity assessment.
+- Damage severity assessment.
 - Risk-aware maintenance prioritization.
 - Budget-aware repair planning.
 - Maintenance crew allocation.
-- Automated work-order generation.
-- Repair progress monitoring and verification.
+- Work-order generation and repair progress tracking.
 
----
+## Sustainability Relevance
 
-## 🌱 Sustainability & Expected Impact
+RoadRescue is aligned with sustainable infrastructure objectives by aiming to:
 
-RoadRescue supports sustainable infrastructure management through:
+- Improve visibility into reported road defects.
+- Reduce redundant review through duplicate identification.
+- Organize location-specific information for infrastructure teams.
+- Support more informed maintenance workflows as the project evolves.
 
-- **Safer Roads:** Improving the visibility of reported road damage.
-- **Efficient Resource Management:** Supporting better-informed maintenance decisions.
-- **Reduced Redundancy:** Identifying duplicate reports and minimizing repeated investigation.
-- **Infrastructure Preservation:** Encouraging timely identification of road deterioration.
+These are intended benefits; their measurable impact will need to be evaluated through testing and real-world validation.
 
-The long-term vision is to support smarter, more efficient, and more sustainable road infrastructure management.
+## Team
 
----
+RoadRescue is being developed by a student engineering team. Team members and their technical responsibilities will be listed here as the team structure is finalized.
 
-## 👥 Team
+## Contributing
 
-Built by a student engineering team passionate about Artificial Intelligence, Computer Vision, and sustainable infrastructure.
-
-| Member | Responsibility |
-|---|---|
-| Team Member 1 | To be announced |
-| Team Member 2 | To be announced |
-| Team Member 3 | To be announced |
-
-Additional contributors and collaborators are welcome as the project evolves.
-
----
-
-## 🤝 Contributing
-
-We welcome contributions, suggestions, and discussions that can improve RoadRescue.
-
-To contribute:
+Contributions are welcome. To propose a change:
 
 1. Fork the repository.
-2. Create a feature branch.
-3. Implement your changes.
-4. Add or update relevant tests.
-5. Submit a Pull Request with a clear description.
+2. Create a focused feature branch.
+3. Implement the change with appropriate documentation.
+4. Add or update tests where applicable.
+5. Open a pull request describing the change and its validation.
 
-Please ensure that proposed changes align with the project's scope and development roadmap.
+Please keep contributions aligned with the current MVP scope and document any proposed architectural changes.
 
----
+## Project Information
 
-## 📜 License
-
-This project is intended to be released under the MIT License.
-
-See the `LICENSE` file for details.
-
----
-
-## 📬 Contact & Project Links
-
-- **GitHub Repository:** [RoadRescue](https://github.com/YOUR-USERNAME/RoadRescue)
-- **Project Track:** Agentic AI & Autonomous Intelligent Systems
+- **Repository:** [hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System)
+- **Project domain:** Computer Vision and Intelligent Infrastructure
+- **Hackathon track:** Agentic AI & Autonomous Intelligent Systems
 - **Theme:** Artificial Intelligence for Sustainable Innovation
 
 ---
 
 <p align="center">
-  <strong>Building smarter roads through intelligent infrastructure monitoring. 🚧</strong>
-</p>
-
-<p align="center">
-  <sub>RoadRescue — Detect. Locate. Organize.</sub>
+  <strong>RoadRescue</strong><br />
+  <sub>Building a clearer picture of road conditions through intelligent reporting.</sub>
 </p>
