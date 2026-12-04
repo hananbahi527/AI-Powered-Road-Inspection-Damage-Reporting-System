@@ -353,10 +353,10 @@ These are intended benefits. Their measurable impact still needs to be evaluated
 
 RoadRescue is being built by a student engineering team.
 
-| Name |
-|---|
-| Mohamed Ghrabawy |
-| Abdullah MoMasoud |
+| Team Member | GitHub Profile |
+|---|---|
+| [Mohamed Ghrabawy](https://github.com/M-Ghrabawy) | [@M-Ghrabawy](https://github.com/M-Ghrabawy) |
+| [Abdullah MoMasoud](https://github.com/AbdullahMoMasoud) | [@AbdullahMoMasoud](https://github.com/AbdullahMoMasoud) |
 
 ## Contributing
 
