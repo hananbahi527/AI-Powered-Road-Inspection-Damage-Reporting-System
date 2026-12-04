@@ -13,340 +13,331 @@
 </p>
 
 <p align="center">
-  <sub>Planned stack (not final):</sub><br />
+  <sub>Beginner-friendly MVP stack:</sub><br />
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11 or later" /></a>
+  <a href="https://docs.ultralytics.com/"><img src="https://img.shields.io/badge/AI-YOLO-8A2BE2?logoColor=white" alt="YOLO" /></a>
   <a href="https://opencv.org/"><img src="https://img.shields.io/badge/Computer%20Vision-OpenCV-5C3EE8?logo=opencv&logoColor=white" alt="OpenCV" /></a>
-  <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI" /></a>
-  <a href="https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System"><img src="https://img.shields.io/badge/Repository-GitHub-181717?logo=github&logoColor=white" alt="GitHub repository" /></a>
+  <a href="https://streamlit.io/"><img src="https://img.shields.io/badge/Interface-Streamlit-FF4B4B?logo=streamlit&logoColor=white" alt="Streamlit" /></a>
+  <a href="https://www.sqlite.org/"><img src="https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite" /></a>
+  <a href="https://python-visualization.github.io/folium/"><img src="https://img.shields.io/badge/Maps-Folium-16866A" alt="Folium" /></a>
 </p>
 
 <p align="center">
   <strong>Detect. Locate. Identify duplicates.</strong><br />
-  An AI-assisted workflow that turns a road photo and a location into a structured, de-duplicated damage report.
+  An AI-assisted workflow that turns a road photo and a location into a structured road-damage report.
 </p>
 
 > [!IMPORTANT]
-> **RoadRescue is under active development.** Everything below describes the *intended* MVP. Nothing should be read as working functionality until its implementation and test results are documented in this repository. The [Status at a glance](#status-at-a-glance) table is the single source of truth for what exists today.
+> **RoadRescue is under active development.** This README describes the planned MVP, not functionality that is already complete. Check the [GitHub issues](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues) for implementation tasks and update the status table as work is completed and tested.
 
 ---
 
 ## Contents
 
-- [Status at a glance](#status-at-a-glance)
 - [Overview](#overview)
 - [The problem](#the-problem)
 - [MVP scope](#mvp-scope)
-- [Where the agentic AI fits](#where-the-agentic-ai-fits)
-- [System architecture](#system-architecture)
-- [Proposed report data model](#proposed-report-data-model)
+- [How the MVP will work](#how-the-mvp-will-work)
+- [Technology stack](#technology-stack)
+- [Learning and implementation approach](#learning-and-implementation-approach)
+- [Proposed report data](#proposed-report-data)
 - [Data and model](#data-and-model)
-- [Evaluation plan](#evaluation-plan)
-- [Technology direction](#technology-direction)
+- [Testing and evaluation](#testing-and-evaluation)
+- [GitHub tasks](#github-tasks)
 - [Repository structure](#repository-structure)
 - [Getting started](#getting-started)
-- [Roadmap](#roadmap)
+- [Roadmap and future extensions](#roadmap-and-future-extensions)
 - [Privacy and responsible use](#privacy-and-responsible-use)
 - [Sustainability relevance](#sustainability-relevance)
-- [Team](#team)
+- [Project Team](#project-team)
 - [License](#license)
 - [Project information](#project-information)
 
----
-
-## Status at a glance
-
-| Component | State | Notes |
-|---|---|---|
-| Problem statement and MVP scope | 🟡 In progress | This README |
-| Damage detection | ⚪ Planned | Model and dataset not yet selected |
-| Location mapping | ⚪ Planned | |
-| Duplicate identification | ⚪ Planned | |
-| API and dashboard | ⚪ Planned | |
-| Tests | ⚪ Planned | |
-
-<sub>🟢 Working and tested · 🟡 In progress · ⚪ Planned. Update this table as each piece lands.</sub>
-
 ## Overview
 
-**RoadRescue** is an AI-powered road inspection and damage-reporting system. It aims to improve how road defects such as potholes and cracks are **detected**, **located**, and **organized** for the teams who maintain roads.
+**RoadRescue** is an AI-powered road inspection and damage-reporting system. It aims to make it easier to identify visible road defects, record where they are, and organize reports for review.
 
-A user submits a road image together with its location. RoadRescue will:
+A user will be able to submit a road image, enter its location, and receive a structured report. The MVP will:
 
-1. run a computer-vision model to detect and classify visible damage,
-2. place the resulting report on an interactive map, and
-3. check whether the same defect has already been reported, flagging likely duplicates for human review.
+1. use a pretrained computer-vision model to detect supported road damage,
+2. save the detection and location as a report,
+3. display geolocated reports on an interactive map, and
+4. flag reports that may describe the same damage so a person can review them.
 
-The first release is deliberately limited to these three capabilities, which together form the project's minimum viable product (MVP).
+The project is being developed as a learning-focused student hackathon project. The team will learn the required tools while implementing the system, starting with a small working version and adding complexity only when needed.
 
 ## The problem
 
-Road inspection and reporting workflows commonly face four issues:
+Road inspection and reporting workflows can face several challenges:
 
-| Issue | Why it matters |
+| Challenge | Why it matters |
 |---|---|
-| **Manual identification** | Reviewing photos and documenting defects takes significant human effort. |
-| **Fragmented records** | Reports arriving through different channels are hard to consolidate. |
-| **Missing location context** | A report without a precise location is hard to act on. |
-| **Duplicate submissions** | Many people may report the same pothole, creating redundant records and review work. |
+| Manual identification | Reviewing photos and documenting defects takes time. |
+| Fragmented records | Reports from different people can be difficult to organize. |
+| Missing location context | A damage report is difficult to act on without a useful location. |
+| Duplicate submissions | Multiple people may report the same defect, creating redundant records and review work. |
 
-RoadRescue addresses these by structuring every report around three things: image analysis, location data, and a duplicate check.
+RoadRescue aims to organize reports around image-based detection, location information, and duplicate warnings.
 
 ## MVP scope
 
-<table>
-  <tr>
-    <td width="33%" align="center">
-      <h3>01 · Damage Detection</h3>
-      <img src="https://img.shields.io/badge/Computer-Vision-5C3EE8?style=flat-square" alt="Computer Vision" />
-      <p>Analyze submitted road images and classify supported damage types, such as potholes and cracks.</p>
-    </td>
-    <td width="33%" align="center">
-      <h3>02 · Location Mapping</h3>
-      <img src="https://img.shields.io/badge/Geospatial-Reporting-16866A?style=flat-square" alt="Geospatial Reporting" />
-      <p>Associate reports with supplied GPS coordinates and display them on an interactive map.</p>
-    </td>
-    <td width="33%" align="center">
-      <h3>03 · Duplicate Identification</h3>
-      <img src="https://img.shields.io/badge/Record-Matching-D97706?style=flat-square" alt="Record Matching" />
-      <p>Compare report location and damage information to flag potentially duplicated submissions.</p>
-    </td>
-  </tr>
-</table>
+The first version focuses on three core capabilities.
 
-### 1. AI-based road damage detection
+### 1. Road damage detection
 
-The detection component will process uploaded road images with a computer-vision model.
+The application will accept a road image and run a **pretrained object-detection model** (YOLO is the initial candidate).
 
-**Planned capabilities**
-- Detect visible road damage in supported image inputs.
-- Classify each detection into a supported category (initially potholes and cracks).
-- Return a bounding box and confidence score for every detection.
+Planned first-version behavior:
+- Load an image and run the pretrained model.
+- Display supported damage labels and prediction results.
+- Show bounding boxes and confidence scores when provided by the model.
+- Handle invalid image files with a clear message.
 
-**Done when** a submitted image returns a list of detections (category, box, confidence) through the API, and detection accuracy on a held-out test set is reported in this README.
+**Beginner-friendly scope:** use an existing pretrained model. The team will not train a model from scratch or fine-tune one as a requirement for the first MVP. The selected model's supported classes and limitations will be documented.
 
-### 2. Location-based damage mapping
+### 2. Geotagged damage reports
 
-Each report will carry the geographical location supplied with the submission.
+Each report will connect the submitted image and detection result to a location.
 
-**Planned capabilities**
-- Store latitude and longitude with every report.
-- Read coordinates from the image's EXIF GPS metadata when present, or accept them from the reporting form.
-- Display reports on an interactive map, coloured by damage category.
+Planned first-version behavior:
+- Let the user enter latitude and longitude manually.
+- Validate latitude (−90 to 90) and longitude (−180 to 180).
+- Record the submission date and time.
+- Store the image reference, coordinates, and detection information together.
 
 > [!NOTE]
-> Detecting damage in an image does **not** tell us where the image was taken. Coordinates must come from device metadata or the reporting workflow. Public dataset images usually have no location, so any coordinates attached to them for demos will be clearly labelled as **demonstration data**.
+> Detecting damage in an image does **not** reveal where the image was taken. The first version uses manually entered coordinates. Automatic GPS access and image EXIF extraction are optional future improvements, not MVP requirements. Coordinates used with public sample images must be clearly labelled as demonstration data.
 
-**Done when** a stored report appears at its correct position on the map, and reports without valid coordinates are rejected with a clear error.
+### 3. Interactive damage map
 
-### 3. Duplicate report identification
+The application will display saved reports that have valid coordinates.
 
-The reporting component will compare each incoming report with existing ones.
+Planned first-version behavior:
+- Display a map with a marker for each geolocated report.
+- Show basic report details when a marker is selected.
+- Exclude reports without valid coordinates.
+- Refresh the map to show newly saved reports.
 
-**Planned capabilities**
-- Find existing reports within a set distance of the new one.
-- Compare damage category and other available attributes.
-- **Flag** likely matches for review. Submissions are never silently discarded.
+### 4. Possible duplicate identification
 
-**Proposed first approach** *(subject to change)*: treat two reports as a potential duplicate when they are within a distance threshold of each other (for example, 10–20 m, computed with the haversine formula) **and** share the same damage category. The threshold will be tuned against test data, and image similarity may be added later.
+The application will flag reports that may describe the same road issue.
 
-**Done when** a second report of the same defect is flagged as a potential duplicate, and duplicate precision and recall on a labelled test set are reported here.
+Planned first-version behavior:
+- Compare a new report's coordinates with saved reports.
+- Compare damage categories when available.
+- Use a simple, documented distance threshold.
+- Show a warning and a reference to the potentially matching report.
 
-## Where the agentic AI fits
+**Beginner-friendly scope:** start with location proximity and damage category. Image similarity, embeddings, and advanced machine learning are not required for the MVP. A match is only a warning for human review; reports must never be automatically deleted or merged.
 
-RoadRescue is entered in the **Agentic AI** track. The three MVP features are the tools an agent needs; the agentic layer is what will connect them.
+## How the MVP will work
 
-The intended direction *(planned, not yet designed in detail)* is an agent that, for each new report, decides which tools to call and in what order:
-
-```mermaid
-flowchart LR
-    R["New report"] --> AG(("RoadRescue agent"))
-    AG -->|"calls"| T1["Damage detection tool"]
-    AG -->|"calls"| T2["Location and map tool"]
-    AG -->|"calls"| T3["Duplicate check tool"]
-    AG --> X["Explanation of each decision"]
-    X --> H["Human reviewer"]
-```
-
-Key principles for this layer:
-
-- **Explainable:** every decision the agent makes (for example, "flagged as a duplicate of report #42, 8 m away, same category") is recorded with its reasons.
-- **Human in the loop:** the agent recommends; a person confirms merges, rejections and any maintenance action.
-- **MVP first:** the agent is built only after the three tools work on their own.
-
-## System architecture
-
-The diagram below shows the proposed MVP architecture. It is a design reference and will be updated as implementation decisions are made.
-
-<p align="center">
-  <img src="docs/assets/roadrescue-architecture.svg" alt="RoadRescue initial MVP architecture diagram" width="100%" />
-</p>
-
-### Report processing workflow
+The initial end-to-end workflow is:
 
 ```mermaid
 flowchart TD
-    A["Road image and location submitted"] --> B["API validation"]
-    B --> C["Computer vision inference"]
-    C --> D{"Damage detected?"}
-    D -->|No| E["Return 'no damage detected' result"]
-    D -->|Yes| F["Create structured report"]
-    F --> G["Store report and coordinates"]
-    G --> H["Compare with nearby existing reports"]
-    H --> I{"Potential duplicate?"}
-    I -->|Yes| J["Flag for human review"]
-    I -->|No| K["Register as a new report"]
-    J --> L["Update map and dashboard"]
-    K --> L
+    A["User uploads a road image"] --> B["Pretrained YOLO model"]
+    B --> C["Display damage detections"]
+    C --> D["User enters coordinates"]
+    D --> E["Create structured report"]
+    E --> F["Save report in SQLite"]
+    F --> G["Check nearby reports for possible duplicates"]
+    G --> H["Show report and any warning"]
+    H --> I["Display geolocated report on map"]
 ```
 
-## Proposed report data model
+The first implementation will connect components through straightforward Python functions. A separate API service is not required to make the initial workflow work.
 
-*A starting point for discussion; field names and types may change.*
+## Technology stack
 
-| Field | Type | Description |
+The team will learn and apply these technologies as the project develops. The stack is intentionally kept small for the first working version.
+
+| Area | Initial technology | What it will be used for |
 |---|---|---|
-| `id` | integer | Unique report identifier |
-| `created_at` | timestamp | When the report was submitted |
-| `image_path` | text | Location of the stored image |
-| `latitude`, `longitude` | float | Where the damage is (WGS 84) |
-| `location_source` | text | `exif`, `user`, or `demo` |
-| `damage_type` | text | Predicted category, such as `pothole` or `crack` |
-| `confidence` | float | Model confidence, 0 to 1 |
-| `bounding_boxes` | JSON | Detected regions in the image |
-| `status` | text | `new`, `possible_duplicate`, `confirmed_duplicate`, or `resolved` |
-| `duplicate_of` | integer, nullable | The report this one may duplicate |
+| Programming | Python | Main application logic |
+| Version control | Git and GitHub | Collaboration, issues, branches, and code review |
+| Object detection | Pretrained YOLO model | Detect supported road damage |
+| Image processing | OpenCV | Read and prepare images when needed |
+| Data handling | Python data structures; NumPy if needed | Handle detection and report data |
+| Report storage | SQLite | Save and retrieve reports locally |
+| User interface | Streamlit | Image upload, report forms, and results |
+| Interactive map | Folium | Display report locations |
+
+### Optional technologies — only when needed
+
+| Technology | Possible purpose | When to consider it |
+|---|---|---|
+| FastAPI | Separate REST API and backend endpoints | If components need a dedicated API |
+| Pandas | Tabular report analysis | If data handling becomes more complex |
+| Pytest | Automated tests | As core functions are implemented |
+| Docker | Reproducible packaging and deployment | After the local application works |
+| PostgreSQL | Server-based database | If the project outgrows local SQLite storage |
+
+We will not add tools just to make the stack look larger. The priority is a working, understandable application.
+
+## Learning and implementation approach
+
+The team has basic Python and Git/GitHub knowledge and introductory exposure to some other tools. No one is expected to know the entire stack before contributing.
+
+For each component, the intended workflow is:
+
+1. **Understand:** learn the concept and why the project needs it.
+2. **Practice:** complete a small example outside the main application.
+3. **Implement:** apply the concept to the relevant project task.
+4. **Test and explain:** verify the result and understand the code well enough to explain it.
+
+Tasks are documented as independent GitHub issues. They are not permanently assigned to specific team members, so the team can divide work as membership and availability change.
+
+## Proposed report data
+
+The report structure will be agreed on before the components are integrated. The following fields are a starting point:
+
+| Field | Description |
+|---|---|
+| `id` | Unique report identifier |
+| `created_at` | Submission date and time |
+| `image_path` | Reference to the submitted image |
+| `latitude`, `longitude` | User-provided location |
+| `location_source` | For example, `user` or `demo` |
+| `detections` | Detected damage labels, boxes, and confidence scores |
+| `possible_duplicate_of` | Reference to a potentially matching report, if any |
+
+Field names and storage details may change during implementation.
 
 ## Data and model
 
-- **Model:** a pretrained object detector (YOLO is the leading candidate) fine-tuned on road damage images.
-- **Dataset:** not yet selected. Public road-damage datasets such as RDD2022 are being considered; the chosen dataset, its licence, its class labels and how it was split will be documented here before training.
-- **Model files:** trained weights will not be committed to Git. The `models/` folder will hold configuration and a description of how to obtain or reproduce them.
+- **Model approach:** begin with a pretrained road-damage object detector. YOLO is the initial candidate, subject to checking model compatibility and supported classes.
+- **Dataset:** public road-damage datasets such as [RDD2022](https://github.com/sekilab/RoadDamageDetector) may be used for sample testing. The final dataset, licence, class labels, and usage will be documented once selected.
+- **Model training:** custom training and fine-tuning are outside the initial MVP requirements.
+- **Model files:** large model weights should not be committed to Git. Document how to obtain the selected model and keep local weights out of version control.
 
-## Evaluation plan
+## Testing and evaluation
 
-Results will be added here as they become available, with the test data they were measured on.
+The team will start with practical, repeatable checks:
 
-| Component | Metric | Result |
-|---|---|---|
-| Damage detection | mAP@0.5, per-class precision and recall | Not yet measured |
-| Duplicate identification | Precision and recall on labelled duplicate pairs | Not yet measured |
-| End-to-end | Time from submission to report on map | Not yet measured |
+| Component | Initial checks |
+|---|---|
+| Detection | Test valid road images, images without visible damage, and invalid files. |
+| Reports | Test valid, invalid, and missing coordinates. |
+| Storage | Save reports, restart the app, and confirm reports remain available. |
+| Map | Confirm markers use the saved coordinates and invalid locations are excluded. |
+| Duplicate check | Test one likely match and one clearly different report. |
+| End-to-end | Complete the image-to-report-to-map workflow through the interface. |
 
-## Technology direction
+Model accuracy and duplicate-detection metrics may be added when the team has a suitable labelled evaluation set. Results must be measured and reported honestly; they must not be claimed before testing.
 
-The stack below is under consideration. Final choices depend on model compatibility, implementation effort, and integration testing.
+## GitHub tasks
 
-| Area | Candidate technology | Intended role |
-|---|---|---|
-| Core development | Python 3.11+ | Application logic and data processing |
-| Image processing | OpenCV | Image preprocessing |
-| Damage detection | YOLO or another suitable pretrained detector | Object detection and classification |
-| API | FastAPI | Report submission and backend endpoints |
-| Initial storage | SQLite | Structured report persistence |
-| Dashboard | Streamlit | Report review and visualization |
-| Mapping | Folium | Interactive geographical map |
-| Collaboration | Git and GitHub | Version control and team workflow |
+The implementation is tracked through these issues:
+
+| Issue | Task |
+|---|---|
+| [#1 — Road Damage Detection](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues/1) | Run a pretrained model on road images and return structured detections. |
+| [#2 — Geotagged Damage Reports](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues/2) | Create reports with manually entered, validated coordinates. |
+| [#3 — Interactive Damage Map](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues/3) | Display saved geolocated reports on a map. |
+| [#4 — Duplicate Report Detection](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues/4) | Flag possible duplicates using simple matching rules. |
+| [#5 — Report Storage and Database](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues/5) | Save and retrieve reports using SQLite. |
+| [#6 — Dashboard and Application Integration](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues/6) | Build the Streamlit interface and connect the MVP components. |
+| [#7 — MVP Testing and Demo Preparation](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues/7) | Test the complete workflow and prepare a demo video of no more than five minutes. |
 
 ## Repository structure
 
-*Planned structure. Folders are added as their components are implemented.*
+The structure below is a proposed organization. Folders will be added as implementation progresses.
 
 ```text
 .
 ├── app/
-│   ├── api/                 # API routes and request handling
-│   ├── detection/           # Image processing and damage detection
-│   ├── reports/             # Report storage and duplicate checks
-│   ├── mapping/             # Geographical visualization
+│   ├── detection/           # Image loading and damage detection
+│   ├── reports/             # Report creation, storage, duplicate checks
+│   ├── mapping/             # Map generation
 │   └── main.py              # Application entry point
-├── dashboard/               # Report review dashboard
-├── data/                    # Dataset documentation and metadata (no raw data in Git)
-├── models/                  # Model configuration and documentation (no weights in Git)
-├── tests/                   # Automated tests
+├── dashboard/               # Streamlit interface (if kept separate)
+├── data/                    # Dataset documentation and sample metadata
+├── models/                  # Model configuration and instructions (not weights)
+├── tests/                   # Tests for implemented components
 ├── docs/
-│   └── assets/              # Repository visuals and diagrams
+│   └── assets/              # Project visuals and diagrams
 ├── .gitignore
 ├── README.md
-└── requirements.txt         # Added once dependencies are selected
+└── requirements.txt         # Dependencies selected during implementation
 ```
 
 ## Getting started
 
-> [!NOTE]
-> There is no runnable application yet. The steps below prepare a development environment; install and run commands will be added once `requirements.txt` and the entry point exist.
+The application is still under development, so a complete run command will be added when the entry point and dependencies are ready.
 
 **Prerequisites:** Git, Python 3.11 or later, and pip.
 
-**1. Clone the repository**
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System.git
 cd AI-Powered-Road-Inspection-Damage-Reporting-System
 ```
 
-**2. Create and activate a virtual environment**
+### 2. Create and activate a virtual environment
 
-<details open>
-<summary>Linux / macOS</summary>
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-</details>
-
-<details>
-<summary>Windows (PowerShell)</summary>
+**Windows (PowerShell)**
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-</details>
+**Linux / macOS**
 
-**3. Install dependencies and run** *(coming soon)*
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-## Roadmap
+### 3. Install dependencies
 
-| Milestone | Scope | Status |
+A project-specific `requirements.txt` and run instructions will be added once the initial implementation and package choices are in place. Avoid installing every optional technology before it is needed.
+
+## Roadmap and future extensions
+
+| Milestone | Goal | Status |
 |---|---|---|
-| Project definition | Problem statement and MVP scope | 🟡 In progress |
-| Damage detection | Image inference and damage classification | ⚪ Planned |
-| Location mapping | Coordinate storage and interactive map | ⚪ Planned |
-| Duplicate identification | Proximity and category checks across reports | ⚪ Planned |
-| Integration and validation | Connect modules and test the end-to-end workflow | ⚪ Planned |
-| Agentic layer | Agent that orchestrates the three tools and explains its decisions | ⚪ Future |
+| Project definition | Define the problem, MVP, and implementation issues | In progress |
+| Damage detection | Run a pretrained model on road images | Planned |
+| Report creation and storage | Save image, detections, and validated coordinates | Planned |
+| Interactive map | Display saved geolocated reports | Planned |
+| Duplicate identification | Flag likely matches for review | Planned |
+| Integration and testing | Demonstrate the complete workflow | Planned |
+| Agentic AI layer | Explore an agent that orchestrates working tools and explains its actions | Future |
 
 ### Possible future extensions
 
-Outside the three-feature MVP, to be considered after it is complete:
-
+After the MVP is functional, the project may explore:
+- Automatic GPS and image EXIF extraction.
+- Image similarity for stronger duplicate suggestions.
 - Damage severity assessment.
 - Risk-aware maintenance prioritization.
-- Budget-aware repair planning.
-- Maintenance crew allocation.
-- Work-order generation and repair progress tracking.
+- Budget-aware repair planning and crew allocation.
+- FastAPI, Docker, and cloud deployment.
+- An agentic layer that coordinates the detection, reporting, and duplicate-checking tools.
+
+The Agentic AI track is part of the project's direction, but the team will first build and test the underlying capabilities. The agentic layer is not a prerequisite for the initial working MVP.
 
 ## Privacy and responsible use
 
 Road photos and GPS coordinates can contain personal information.
 
-- Images may show faces, licence plates or private property. Blurring these before storage is planned for any deployment beyond demos.
-- Location data will be used only to place damage reports, not to track the people who submit them.
-- Model predictions can be wrong. RoadRescue supports human decisions about road maintenance; it does not replace them.
+- Images may show faces, licence plates, or private property. Consider blurring these before any public deployment.
+- Location data should be used to locate reported road damage, not to track report submitters.
+- Model predictions can be wrong. RoadRescue is intended to support human review, not replace professional inspection or maintenance decisions.
+- Possible duplicate matches must remain reviewable by a person.
 
 ## Sustainability relevance
 
-RoadRescue supports sustainable infrastructure goals by aiming to:
+RoadRescue aims to support sustainable infrastructure by:
+- Making reported road defects easier to locate and review.
+- Reducing redundant review work through duplicate warnings.
+- Organizing location-specific information for infrastructure teams.
+- Supporting better-informed maintenance decisions as the project develops.
 
-- Improve visibility into reported road defects so they can be repaired earlier, before they worsen.
-- Reduce redundant review effort through duplicate identification.
-- Give infrastructure teams organized, location-specific information.
-- Support better-informed maintenance decisions as the project grows.
-
-These are intended benefits. Their measurable impact still needs to be evaluated through testing and real-world validation.
+These are intended benefits; measurable impact requires testing and real-world validation.
 
 ## Project Team
 
