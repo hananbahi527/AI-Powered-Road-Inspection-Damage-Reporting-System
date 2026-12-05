@@ -32,26 +32,7 @@
 
 ---
 
-## Contents
 
-- [Overview](#overview)
-- [The problem](#the-problem)
-- [MVP scope](#mvp-scope)
-- [How the MVP will work](#how-the-mvp-will-work)
-- [Technology stack](#technology-stack)
-- [Learning and implementation approach](#learning-and-implementation-approach)
-- [Proposed report data](#proposed-report-data)
-- [Data and model](#data-and-model)
-- [Testing and evaluation](#testing-and-evaluation)
-- [GitHub tasks](#github-tasks)
-- [Repository structure](#repository-structure)
-- [Getting started](#getting-started)
-- [Roadmap and future extensions](#roadmap-and-future-extensions)
-- [Privacy and responsible use](#privacy-and-responsible-use)
-- [Sustainability relevance](#sustainability-relevance)
-- [Project Team](#project-team)
-- [License](#license)
-- [Project information](#project-information)
 
 ## Overview
 
