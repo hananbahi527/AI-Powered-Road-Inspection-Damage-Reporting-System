@@ -36,7 +36,7 @@
 
 ## Overview
 
-**RoadRescue** is an AI-powered road inspection and damage-reporting system. It aims to make it easier to identify visible road defects, record where they are, and organize reports for review.
+**Matabb** is an AI-powered road inspection and damage-reporting system. It aims to make it easier to identify visible road defects, record where they are, and organize reports for review.
 
 A user will be able to submit a road image, enter its location, and receive a structured report. The MVP will:
 
