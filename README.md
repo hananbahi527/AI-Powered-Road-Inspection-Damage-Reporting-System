@@ -433,7 +433,9 @@ Matab is developed by a three-member student engineering team.
 
 ## License
 
-A license has not been chosen yet. Until one is added, all rights are reserved by the authors.
+The original code and documentation in Matab are licensed under the [MIT License](LICENSE) (Copyright © 2026 Matab contributors).
+
+This license applies to the project’s original contributions only. Third-party software, model weights, datasets, and sample images remain subject to their respective licenses and usage terms. See [Data and model](#data-and-model) and [Road Damage Detection — Model and provenance](#model-and-provenance) before redistributing or deploying third-party components.
 
 ## Project information
 
