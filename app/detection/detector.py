@@ -30,6 +30,10 @@ class ImageInputError(DetectionError):
     """The supplied path does not contain a supported, decodable image."""
 
 
+class DetectionConfigurationError(DetectionError):
+    """A caller-provided detector option is invalid."""
+
+
 class ModelWeightsError(DetectionError):
     """The configured model weight file is missing or inaccessible."""
 
@@ -170,6 +174,23 @@ def _normalize_confidence(value: Any) -> float:
     if not 0 <= confidence <= 1:
         raise InvalidPredictionError("Prediction confidence must be between 0 and 1.")
     return confidence
+
+
+def _validate_confidence_threshold(value: Any) -> float:
+    """Validate the caller's confidence threshold separately from predictions."""
+    if isinstance(value, bool):
+        raise DetectionConfigurationError("Confidence threshold must not be boolean.")
+    try:
+        threshold = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise DetectionConfigurationError("Confidence threshold must be numeric.") from exc
+    if not math.isfinite(threshold):
+        raise DetectionConfigurationError("Confidence threshold must be finite.")
+    if not 0 <= threshold <= 1:
+        raise DetectionConfigurationError(
+            "Confidence threshold must be between 0 and 1."
+        )
+    return threshold
 
 
 def _normalize_bbox(value: Any, width: int, height: int) -> BoundingBox:
@@ -314,7 +335,7 @@ def detect_road_damage(
         raise ModelWeightsError(
             f"Road-damage weights were not found at {weights}. See the README for download instructions."
         )
-    threshold = _normalize_confidence(confidence_threshold)
+    threshold = _validate_confidence_threshold(confidence_threshold)
     try:
         model = _cached_model(str(weights))
     except DetectionError:

@@ -217,22 +217,19 @@ The implementation is tracked through these issues:
 
 ## Repository structure
 
-The tree includes the implemented detection module and tests; other folders remain proposed.
+This tree shows the directories and files currently tracked in the repository. Downloaded weights and generated output are local ignored files and are not shown.
 
 ```text
 .
 ├── app/
-│   ├── detection/           # Local image inference and result normalization
-│   ├── reports/             # Report creation, storage, duplicate checks
-│   ├── mapping/             # Map generation
-│   └── main.py              # Application entry point
-├── tests/                   # Detection unit tests
-├── dashboard/               # Streamlit interface (if kept separate)
-├── data/                    # Dataset documentation and sample metadata
-├── models/                  # Model configuration and instructions (not weights)
-├── tests/                   # Tests for implemented components
+│   ├── __init__.py
+│   └── detection/
+│       ├── __init__.py
+│       └── detector.py
 ├── docs/
-│   └── assets/              # Project visuals and diagrams
+│   └── assets/
+├── tests/
+│   └── test_detection.py
 ├── .gitignore
 ├── README.md
 └── requirements.txt         # Pinned detection dependencies
@@ -345,13 +342,18 @@ print(result.to_dict())
 For a local smoke run, replace `path/to/road.jpg` with a JPEG or PNG on your machine:
 
 ```powershell
-python -c 'from app.detection import detect_road_damage; print(detect_road_damage("path/to/road.jpg", model_path="models/road_damage_yolov8s.pt").to_dict())'
-Start-Process runs/detections/road_annotated.png
+$imagePath = "path/to/road.jpg"
+python -c "import sys; from app.detection import detect_road_damage; print(detect_road_damage(sys.argv[1], model_path='models/road_damage_yolov8s.pt').to_dict())" $imagePath
+$outputName = "{0}_annotated.png" -f [System.IO.Path]::GetFileNameWithoutExtension($imagePath)
+Start-Process (Join-Path "runs/detections" $outputName)
 ```
 
 ```bash
-python -c 'from app.detection import detect_road_damage; print(detect_road_damage("path/to/road.jpg", model_path="models/road_damage_yolov8s.pt").to_dict())'
-open runs/detections/road_annotated.png  # macOS; use xdg-open on Linux
+image_path="path/to/road.jpg"
+python -c 'import sys; from app.detection import detect_road_damage; print(detect_road_damage(sys.argv[1], model_path="models/road_damage_yolov8s.pt").to_dict())' "$image_path"
+image_name="${image_path##*/}"
+image_stem="${image_name%.*}"
+open "runs/detections/${image_stem}_annotated.png"  # macOS; use xdg-open on Linux
 ```
 
 The return value follows the proposed Matab report names `image_path` and `detections`, with image dimensions and the optional annotated image path alongside them. A detection has `class_id`, `class_name`, `confidence`, and `bbox`; confidence or boxes remain `null` if the model does not provide them. Boxes use integer pixel `xyxy` coordinates (`x1,y1` upper-left; `x2,y2` lower-right) in the original image dimensions. Coordinates outside the image are clipped; malformed or non-finite coordinates are rejected.
@@ -371,7 +373,7 @@ Example shape (values are illustrative, not a prediction):
 }
 ```
 
-An annotated PNG is saved by default. It contains the model's boxes, class names, and confidence values when available; a zero-detection result is saved as an unchanged visual copy. The source image is never overwritten. Pass `annotate=False` to skip writing. JPEG and PNG are supported; unsupported, empty, missing, unreadable, corrupt, or larger-than-40-megapixel images raise `ImageInputError`. Missing weights raise `ModelWeightsError`; loading, inference, malformed output, and annotation failures have their own `DetectionError` subclasses. Failures are raised instead of being reported as an empty detection list.
+An annotated PNG is saved by default. Its filename is the input image stem followed by `_annotated.png`, under `runs/detections/` by default. It contains the model's boxes, class names, and confidence values when available; a zero-detection result is saved as an unchanged visual copy. The source image is never overwritten. Pass `annotate=False` to skip writing. JPEG and PNG are supported; unsupported, empty, missing, unreadable, corrupt, or larger-than-40-megapixel images raise `ImageInputError`. Invalid confidence-threshold values raise `DetectionConfigurationError`. Missing weights raise `ModelWeightsError`; loading, inference, malformed output, and annotation failures have their own `DetectionError` subclasses. Failures are raised instead of being reported as an empty detection list.
 
 The component has no dependency on Streamlit and does not create or persist a full report, coordinates, or database record. Its fields intentionally fit the proposed report's existing `image_path` and `detections` fields.
 

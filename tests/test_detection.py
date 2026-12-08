@@ -9,6 +9,7 @@ from PIL import Image
 from app.detection import detector
 from app.detection.detector import (
     AnnotationError,
+    DetectionConfigurationError,
     ImageInputError,
     InferenceError,
     InvalidPredictionError,
@@ -255,6 +256,27 @@ def test_invalid_confidence_rejected(confidence):
     prediction = {"class_id": 0, "class_name": "D00", "confidence": confidence}
     with pytest.raises(InvalidPredictionError):
         detector._normalize_predictions([prediction], 20, 20)
+
+
+@pytest.mark.parametrize(
+    "threshold",
+    [-0.1, 1.1, float("nan"), float("inf"), True, "not-a-number"],
+)
+def test_invalid_confidence_threshold_is_configuration_error(
+    threshold, tmp_path, monkeypatch
+):
+    image_path = make_image(tmp_path / "road.jpg")
+    weights = tmp_path / "weights.pt"
+    weights.touch()
+
+    def unexpected_model_load(_):
+        pytest.fail("model loading should not occur for an invalid threshold")
+
+    monkeypatch.setattr(detector, "_cached_model", unexpected_model_load)
+    with pytest.raises(DetectionConfigurationError):
+        detector.detect_road_damage(
+            image_path, model_path=weights, confidence_threshold=threshold
+        )
 
 
 @pytest.mark.parametrize("confidence", [0, 1, 0.5])
