@@ -299,6 +299,13 @@ New-Item -ItemType Directory -Force models | Out-Null
 Invoke-WebRequest -Uri "https://huggingface.co/spaces/ProjectRoadDamageDetection/Automated-Road-Damage-Detection/resolve/46f34ae/yolov8s_best.pt" -OutFile "models/road_damage_yolov8s.pt"
 ```
 
+If the Windows user-profile settings directory is read-only, set writable local cache paths before running inference:
+
+```powershell
+$env:YOLO_CONFIG_DIR = "$PWD/.cache/ultralytics"
+$env:MPLCONFIGDIR = "$PWD/.cache/matplotlib"
+```
+
 **Linux / macOS**
 
 ```bash
@@ -309,6 +316,13 @@ python -m pip install -r requirements.txt
 python -m pytest -q
 mkdir -p models
 curl -L "https://huggingface.co/spaces/ProjectRoadDamageDetection/Automated-Road-Damage-Detection/resolve/46f34ae/yolov8s_best.pt" -o models/road_damage_yolov8s.pt
+```
+
+On Linux/macOS with read-only user-profile settings, use writable local cache paths:
+
+```bash
+export YOLO_CONFIG_DIR="$PWD/.cache/ultralytics"
+export MPLCONFIGDIR="$PWD/.cache/matplotlib"
 ```
 
 The downloaded weights stay in the ignored `models/` directory. Supply another compatible checkpoint with `model_path`. CPU inference is always supported; an NVIDIA GPU is used only when the installed PyTorch build reports CUDA available, and no GPU is required.
