@@ -1,11 +1,11 @@
 <!-- Project banner -->
 <p align="center">
-  <img src="docs/assets/roadrescue-banner.svg" alt="RoadRescue — AI-Powered Road Inspection and Damage Reporting System" width="100%" />
+  <img src="docs/assets/matab-banner.svg" alt="Matab — AI-Powered Road Inspection and Damage Reporting System" width="100%" />
 </p>
 
 <p align="center">
   <a href="https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System">
-    <img src="https://img.shields.io/badge/Project-RoadRescue-102A3A?style=for-the-badge" alt="RoadRescue" />
+    <img src="https://img.shields.io/badge/Project-Matab-102A3A?style=for-the-badge" alt="Matab" />
   </a>
   <img src="https://img.shields.io/badge/Status-Under%20Development-D97706?style=for-the-badge" alt="Under Development" />
   <img src="https://img.shields.io/badge/Focus-Sustainable%20Infrastructure-16866A?style=for-the-badge" alt="Sustainable Infrastructure" />
@@ -28,7 +28,7 @@
 </p>
 
 > [!IMPORTANT]
-> **RoadRescue is under active development.** This README describes the planned MVP, not functionality that is already complete. Check the [GitHub issues](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues) for implementation tasks and update the status table as work is completed and tested.
+> **Matab is under active development.** This README describes the planned MVP, not functionality that is already complete. Check the [GitHub issues](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues) for implementation tasks and update the status table as work is completed and tested.
 
 ---
 
@@ -36,7 +36,7 @@
 
 ## Overview
 
-**Matabb** is an AI-powered road inspection and damage-reporting system. It aims to make it easier to identify visible road defects, record where they are, and organize reports for review.
+**Matab** is an AI-powered road inspection and damage-reporting system. It aims to make it easier to identify visible road defects, record where they are, and organize reports for review.
 
 A user will be able to submit a road image, enter its location, and receive a structured report. The MVP will:
 
@@ -58,7 +58,7 @@ Road inspection and reporting workflows can face several challenges:
 | Missing location context | A damage report is difficult to act on without a useful location. |
 | Duplicate submissions | Multiple people may report the same defect, creating redundant records and review work. |
 
-RoadRescue aims to organize reports around image-based detection, location information, and duplicate warnings.
+Matab aims to organize reports around image-based detection, location information, and duplicate warnings.
 
 ## MVP scope
 
@@ -307,12 +307,12 @@ Road photos and GPS coordinates can contain personal information.
 
 - Images may show faces, licence plates, or private property. Consider blurring these before any public deployment.
 - Location data should be used to locate reported road damage, not to track report submitters.
-- Model predictions can be wrong. RoadRescue is intended to support human review, not replace professional inspection or maintenance decisions.
+- Model predictions can be wrong. Matab is intended to support human review, not replace professional inspection or maintenance decisions.
 - Possible duplicate matches must remain reviewable by a person.
 
 ## Sustainability relevance
 
-RoadRescue aims to support sustainable infrastructure by:
+Matab aims to support sustainable infrastructure by:
 - Making reported road defects easier to locate and review.
 - Reducing redundant review work through duplicate warnings.
 - Organizing location-specific information for infrastructure teams.
@@ -322,7 +322,7 @@ These are intended benefits; measurable impact requires testing and real-world v
 
 ## Project Team
 
-RoadRescue is developed by a three-member student engineering team.
+Matab is developed by a three-member student engineering team.
 
 | Name | Responsibility | GitHub |
 |---|---|---|
@@ -344,6 +344,6 @@ A license has not been chosen yet. Until one is added, all rights are reserved b
 ---
 
 <p align="center">
-  <strong>RoadRescue</strong><br />
+  <strong>Matab</strong><br />
   <sub>Building a clearer picture of road conditions through intelligent reporting.</sub>
 </p>
