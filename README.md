@@ -433,9 +433,11 @@ Matab is developed by a three-member student engineering team.
 
 ## License
 
-The original code and documentation in Matab are licensed under the [MIT License](LICENSE) (Copyright © 2026 Matab contributors).
+The original code and documentation contributed by the Matab team are offered under the [MIT License](LICENSE) (Copyright © 2026 Matab contributors).
 
-This license applies to the project’s original contributions only. Third-party software, model weights, datasets, and sample images remain subject to their respective licenses and usage terms. See [Data and model](#data-and-model) and [Road Damage Detection — Model and provenance](#model-and-provenance) before redistributing or deploying third-party components.
+**Important third-party licensing notice:** Matab currently uses the Ultralytics YOLO runtime, which Ultralytics licenses under AGPL-3.0. Ultralytics states that using its code or models requires either releasing the entire derivative project under AGPL-3.0 or obtaining an applicable Enterprise License. Therefore, do not interpret the MIT file as meaning that the combined application is MIT-only. Before distributing or deploying the combined application, the team must review and choose a compliant licensing path. See [Ultralytics licensing](https://www.ultralytics.com/license) and its [AGPL guidance](https://docs.ultralytics.com/help/contributing/#open-sourcing-your-yolo-project-under-agpl-30).
+
+The selected checkpoint is published in a Hugging Face Space marked MIT at the Space level, but its weights do not have a separate license file. The RDD2022 dataset also has conflicting published license information: Figshare lists CC BY 4.0, while the dataset maintainers' repository lists CC BY-SA 4.0. Keep these provenance questions open and do not redistribute the checkpoint or dataset-derived materials until the applicable terms are confirmed. Third-party software, model weights, datasets, and sample images remain subject to their own terms. See [Data and model](#data-and-model) and [Road Damage Detection — Model and provenance](#model-and-provenance).
 
 ## Project information
 
