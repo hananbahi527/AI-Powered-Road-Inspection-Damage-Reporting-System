@@ -1,0 +1,15 @@
+# Python environments and caches
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# Downloaded model weights and local datasets
+models/*.pt
+models/*.onnx
+data/raw/
+datasets/
+
+# Generated inference output
+runs/detections/
+*_annotated.png

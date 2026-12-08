@@ -28,7 +28,7 @@
 </p>
 
 > [!IMPORTANT]
-> **Matab is under active development.** This README describes the planned MVP, not functionality that is already complete. Check the [GitHub issues](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues) for implementation tasks and update the status table as work is completed and tested.
+> **Matab is under active development.** The local road-damage detection component is implemented; reporting, storage, maps, and the dashboard remain planned. Check the [GitHub issues](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues) for current implementation status.
 
 ---
 
@@ -66,15 +66,9 @@ The first version focuses on three core capabilities.
 
 ### 1. Road damage detection
 
-The application will accept a road image and run a **pretrained object-detection model** (YOLO is the initial candidate).
+The application accepts a local JPEG or PNG and runs a pretrained YOLOv8s model trained for road damage. The detector returns validated class IDs and names, confidence scores and pixel bounding boxes where supplied by the model, and can save an annotated PNG. Invalid files and model failures produce specific exceptions. The model loads once per configured weights path and runs on CPU, using CUDA when PyTorch reports it available. See [Road Damage Detection](#road-damage-detection) for installation and use.
 
-Planned first-version behavior:
-- Load an image and run the pretrained model.
-- Display supported damage labels and prediction results.
-- Show bounding boxes and confidence scores when provided by the model.
-- Handle invalid image files with a clear message.
-
-**Beginner-friendly scope:** use an existing pretrained model. The team will not train a model from scratch or fine-tune one as a requirement for the first MVP. The selected model's supported classes and limitations will be documented.
+The initial scope uses an existing pretrained model; training, fine-tuning, video, severity scoring, and dashboard work are outside this component.
 
 ### 2. Geotagged damage reports
 
@@ -223,15 +217,16 @@ The implementation is tracked through these issues:
 
 ## Repository structure
 
-The structure below is a proposed organization. Folders will be added as implementation progresses.
+The tree includes the implemented detection module and tests; other folders remain proposed.
 
 ```text
 .
 ├── app/
-│   ├── detection/           # Image loading and damage detection
+│   ├── detection/           # Local image inference and result normalization
 │   ├── reports/             # Report creation, storage, duplicate checks
 │   ├── mapping/             # Map generation
 │   └── main.py              # Application entry point
+├── tests/                   # Detection unit tests
 ├── dashboard/               # Streamlit interface (if kept separate)
 ├── data/                    # Dataset documentation and sample metadata
 ├── models/                  # Model configuration and instructions (not weights)
@@ -240,12 +235,12 @@ The structure below is a proposed organization. Folders will be added as impleme
 │   └── assets/              # Project visuals and diagrams
 ├── .gitignore
 ├── README.md
-└── requirements.txt         # Dependencies selected during implementation
+└── requirements.txt         # Pinned detection dependencies
 ```
 
 ## Getting started
 
-The application is still under development, so a complete run command will be added when the entry point and dependencies are ready.
+The repository currently provides the detector as an importable Python module. The setup and inference instructions below apply to that component; the dashboard and full reporting workflow are not implemented yet.
 
 **Prerequisites:** Git, Python 3.11 or later, and pip.
 
@@ -274,14 +269,104 @@ source .venv/bin/activate
 
 ### 3. Install dependencies
 
-A project-specific `requirements.txt` and run instructions will be added once the initial implementation and package choices are in place. Avoid installing every optional technology before it is needed.
+Install the pinned detection dependencies from `requirements.txt`. See [Road Damage Detection](#road-damage-detection) for the local inference example and model setup.
+
+## Road Damage Detection
+
+### Model and provenance
+
+Matab uses **YOLOv8s (small)**, a single-stage object detector implemented with Ultralytics. The selected checkpoint is `yolov8s_best.pt` from the Hugging Face Space [ProjectRoadDamageDetection/Automated-Road-Damage-Detection](https://huggingface.co/spaces/ProjectRoadDamageDetection/Automated-Road-Damage-Detection/tree/46f34ae). That project documents a 640 × 640 input. The verified checkpoint is 22,523,114 bytes (SHA-256 `467779780996cddd6632c318c47f21003de76a2cba2c7f7489f1372f04ff5fa2`). The publisher marks the Space MIT and describes the project as MIT-licensed; the checkpoint has no separate license file, so this is the publisher's repository-level declaration rather than an independent grant attached to the binary. Do not redistribute the weights unless their provenance and terms are confirmed.
+
+The checkpoint's actual class mapping is: ID 0 `D00-LongitudinalCrack`, ID 1 `D10-TransverseCrack`, ID 2 `D20-AlligatorCrack`, and ID 3 `D40-Pothole`. These correspond to longitudinal crack, transverse crack, alligator crack, and pothole. The result returns the exact label stored in the checkpoint, including its suffix.
+
+The model was fine-tuned on RDD2022. The [RDD2022 challenge page](https://crddc2022.sekilab.global/data/) confirms the four challenge categories. The Figshare record lists CC BY 4.0, while the [dataset maintainers' repository](https://github.com/sekilab/RoadDamageDetector#license) lists CC BY-SA 4.0; follow the stricter share-alike terms unless the dataset authors clarify the difference. The inference framework, [Ultralytics](https://github.com/ultralytics/ultralytics/blob/main/LICENSE), is AGPL-3.0 licensed. Review the checkpoint and framework terms before redistribution or offering a network service. The Matab repository itself has not selected a project license.
+
+This checkpoint is a research/MVP model, not a validated inspection authority. It can miss damage or produce false detections, particularly on images that differ from its training distribution. The publisher's demo does not provide independently verified performance measurements; Matab makes no accuracy claim.
+
+### Setup and weights
+
+Python 3.11 or later is required. Create a virtual environment and install dependencies:
+
+**Windows PowerShell**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pytest -q
+New-Item -ItemType Directory -Force models | Out-Null
+Invoke-WebRequest -Uri "https://huggingface.co/spaces/ProjectRoadDamageDetection/Automated-Road-Damage-Detection/resolve/46f34ae/yolov8s_best.pt" -OutFile "models/road_damage_yolov8s.pt"
+```
+
+**Linux / macOS**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pytest -q
+mkdir -p models
+curl -L "https://huggingface.co/spaces/ProjectRoadDamageDetection/Automated-Road-Damage-Detection/resolve/46f34ae/yolov8s_best.pt" -o models/road_damage_yolov8s.pt
+```
+
+The downloaded weights stay in the ignored `models/` directory. Supply another compatible checkpoint with `model_path`. CPU inference is always supported; an NVIDIA GPU is used only when the installed PyTorch build reports CUDA available, and no GPU is required.
+
+The real-model smoke check used `norway_road_test.jpg` and `Czech_000752.jpg` from the upstream Space's [examples directory](https://huggingface.co/spaces/ProjectRoadDamageDetection/Automated-Road-Damage-Detection/tree/e01177e/examples). They were downloaded to a temporary directory for verification only and are not included in this repository. Apply the underlying dataset terms described above.
+
+### Python API
+
+```python
+from app.detection import detect_road_damage
+
+result = detect_road_damage(
+    "samples/road.jpg",
+    model_path="models/road_damage_yolov8s.pt",
+    output_dir="runs/detections",
+)
+print(result.to_dict())
+```
+
+For a local smoke run, replace `path/to/road.jpg` with a JPEG or PNG on your machine:
+
+```powershell
+python -c 'from app.detection import detect_road_damage; print(detect_road_damage("path/to/road.jpg", model_path="models/road_damage_yolov8s.pt").to_dict())'
+Start-Process runs/detections/road_annotated.png
+```
+
+```bash
+python -c 'from app.detection import detect_road_damage; print(detect_road_damage("path/to/road.jpg", model_path="models/road_damage_yolov8s.pt").to_dict())'
+open runs/detections/road_annotated.png  # macOS; use xdg-open on Linux
+```
+
+The return value follows the proposed Matab report names `image_path` and `detections`, with image dimensions and the optional annotated image path alongside them. A detection has `class_id`, `class_name`, `confidence`, and `bbox`; confidence or boxes remain `null` if the model does not provide them. Boxes use integer pixel `xyxy` coordinates (`x1,y1` upper-left; `x2,y2` lower-right) in the original image dimensions. Coordinates outside the image are clipped; malformed or non-finite coordinates are rejected.
+
+Example shape (values are illustrative, not a prediction):
+
+```json
+{
+  "image_path": "samples/road.jpg",
+  "image_width": 1280,
+  "image_height": 720,
+  "detections": [
+    {"class_id": 3, "class_name": "D40-Pothole", "confidence": 0.91,
+     "bbox": {"x1": 120, "y1": 80, "x2": 340, "y2": 260}}
+  ],
+  "annotated_image_path": "runs/detections/road_annotated.png"
+}
+```
+
+An annotated PNG is saved by default. It contains the model's boxes, class names, and confidence values when available; a zero-detection result is saved as an unchanged visual copy. The source image is never overwritten. Pass `annotate=False` to skip writing. JPEG and PNG are supported; unsupported, empty, missing, unreadable, corrupt, or larger-than-40-megapixel images raise `ImageInputError`. Missing weights raise `ModelWeightsError`; loading, inference, malformed output, and annotation failures have their own `DetectionError` subclasses. Failures are raised instead of being reported as an empty detection list.
+
+The component has no dependency on Streamlit and does not create or persist a full report, coordinates, or database record. Its fields intentionally fit the proposed report's existing `image_path` and `detections` fields.
 
 ## Roadmap and future extensions
 
 | Milestone | Goal | Status |
 |---|---|---|
 | Project definition | Define the problem, MVP, and implementation issues | In progress |
-| Damage detection | Run a pretrained model on road images | Planned |
+| Damage detection | Run a pretrained model on road images | Implemented; local tests pass |
 | Report creation and storage | Save image, detections, and validated coordinates | Planned |
 | Interactive map | Display saved geolocated reports | Planned |
 | Duplicate identification | Flag likely matches for review | Planned |
