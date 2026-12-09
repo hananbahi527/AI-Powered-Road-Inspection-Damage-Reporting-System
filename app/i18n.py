@@ -27,7 +27,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "app.name": {"en": "Matab", "ar": "مطب"},
     "sidebar.tagline": {
         "en": "Road damage from a photo, reported with a location.",
-        "ar": "كشف ضرر الطرق من صورة، وتقرير بمكان.",
+        "ar": "صوّر الضرر اللي في الطريق، وإحنا نحدده ونحفظ مكانه في بلاغ.",
     },
     "sidebar.language": {"en": "Language", "ar": "اللغة"},
     "sidebar.note": {
@@ -52,7 +52,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "hero.step2.title": {"en": "Mark the spot", "ar": "حدّد المكان"},
     "hero.step2.body": {
         "en": "Type the latitude and longitude of the damage.",
-        "ar": "اكتب خط العرض وخط الطول بتاع الضرر.",
+        "ar": "اكتب خط العرض وخط الطول بتاع المكان.",
     },
     "hero.step3.title": {"en": "Send it", "ar": "ابعت البلاغ"},
     "hero.step3.body": {
@@ -75,7 +75,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "upload.empty_title": {"en": "Nothing uploaded yet", "ar": "لسه مرفعتش صورة"},
     "upload.empty_body": {
         "en": "Pick a photo above and the detector runs on it straight away: you get the damage marked on your photo and a table of what was found.",
-        "ar": "اختار صورة من فوق، والكشف بيشتغل عليها على طول: هتشوف الضرر متعلّم على صورتك، وجدول بكل اللي اتلقى.",
+        "ar": "اختار صورة من فوق، والكشف بيشتغل عليها على طول: هتشوف الضرر متعلّم على صورتك، وجدول فيه كل اللي لقيناه.",
     },
     "report.empty_hint": {
         "en": "Upload a road photo and we will tell you what we find.",
@@ -98,6 +98,11 @@ STRINGS: dict[str, dict[str, str]] = {
     "report.table.type": {"en": "Damage type", "ar": "نوع الضرر"},
     "report.table.confidence": {"en": "Confidence", "ar": "الثقة"},
     "report.table.box": {"en": "Box in image (px)", "ar": "مكانه في الصورة (بكسل)"},
+    "report.table.where": {"en": "Where in the photo", "ar": "مكانه في الصورة"},
+    "result.technical": {
+        "en": "Technical details (raw model output)",
+        "ar": "تفاصيل فنية (نتيجة الموديل زي ما هي)",
+    },
     "report.no_detection_table": {
         "en": "No damage was detected in this photo, so there is no table.",
         "ar": "مفيش ضرر اتكشف في الصورة دي، فمفيش جدول.",
@@ -111,7 +116,11 @@ STRINGS: dict[str, dict[str, str]] = {
     "report.lon_label": {"en": "Longitude", "ar": "خط الطول (longitude)"},
     "report.location_example": {
         "en": "Cairo example: 30.0444 and 31.2357. Arabic-Indic digits like ٣٠٫٠٤ work too.",
-        "ar": "مثال من القاهرة: 30.0444 و 31.2357. الأرقام العربية زي ٣٠٫٠٤ مقبولة كمان.",
+        "ar": "مثال من القاهرة: 30.0444 و31.2357. وينفع كمان تكتب بالأرقام العربية زي ٣٠٫٠٤.",
+    },
+    "report.location_howto": {
+        "en": "To get the two numbers: open Google Maps, press and hold the spot until a pin drops, then copy the numbers it shows (latitude first).",
+        "ar": "إزاي تجيب الرقمين: افتح خرائط جوجل، دوس مطوّل على المكان لحد ما الدبوس ينزل، وبعدين انسخ الرقمين اللي هيطلعوا (خط العرض الأول).",
     },
     "report.submit": {"en": "Report", "ar": "بلّغ"},
     "report.saved": {"en": "Report saved. ID: {id}", "ar": "البلاغ اتحفظ. رقمه: {id}"},
@@ -125,7 +134,7 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "report.duplicate_warning": {
         "en": "There is a report {distance} m away with the same damage type (report {id}). Is it the same defect or a new one? Both reports are kept for review; nothing is deleted or merged automatically.",
-        "ar": "فيه بلاغ قريب جدًا من المكان ده على مسافة {distance} متر وبنفس نوع الضرر (بلاغ {id}). ده نفس الضرر ولا ضرر جديد؟ سيبنا البلاغين زي ما هما للمراجعة — مش بنحذف ولا بندمج أوتوماتيك.",
+        "ar": "فيه بلاغ تاني على بعد {distance} متر من المكان ده وبنفس نوع الضرر (بلاغ {id}). ده نفس الضرر ولا ضرر جديد؟ سايبين البلاغين زي ما هما للمراجعة، ومش بنحذف ولا بندمج حاجة أوتوماتيك.",
     },
     "report.dup.nearby": {"en": "Nearby report", "ar": "بلاغ قريب"},
     "report.dup.distance": {"en": "Distance (m)", "ar": "المسافة (متر)"},
@@ -156,7 +165,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "spec.eyebrow": {"en": "Specialists view", "ar": "شاشة المختصين"},
     "spec.lede": {
         "en": "Every report the public has filed, on one map. Nearby reports of the same damage type are flagged for a human decision; nothing is merged or deleted automatically.",
-        "ar": "كل بلاغات المواطنين على خريطة واحدة. البلاغات القريبة بنفس نوع الضرر بتتعلم عشان حد يراجعها، ومفيش دمج ولا حذف أوتوماتيك.",
+        "ar": "كل بلاغات المواطنين على خريطة واحدة. أي بلاغين قريبين من بعض وبنفس نوع الضرر بيتحط عليهم علامة عشان حد يراجعهم، ومفيش دمج ولا حذف أوتوماتيك.",
     },
     "spec.metric.today": {"en": "Reports today", "ar": "بلاغات النهارده"},
     "spec.breakdown_title": {"en": "Reports by damage type", "ar": "البلاغات حسب نوع الضرر"},
@@ -182,7 +191,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "spec.map_title": {"en": "Report map", "ar": "خريطة البلاغات"},
     "spec.storage_note": {
         "en": "SQLite storage is local: reports survive closing and reopening the app on your machine. On the hosted demo, a server restart starts from an empty disk.",
-        "ar": "التخزين SQLite محلي: البلاغات بتفضل موجودة بعد إغلاق وفتح التطبيق على جهازك. على نسخة الاستضافة، لو السيرفر اتعمله إعادة تشغيل القرص بيرجع فاضي.",
+        "ar": "التخزين هنا SQLite على الجهاز: البلاغات بتفضل موجودة لو قفلت التطبيق وفتحته تاني. أما في النسخة المنشورة على النت، أي إعادة تشغيل للسيرفر بتبدأ من قرص فاضي.",
     },
     "spec.table_title": {"en": "All reports", "ar": "كل البلاغات"},
     "spec.table.id": {"en": "Report ID", "ar": "رقم البلاغ"},
@@ -196,7 +205,7 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "spec.channels_caption": {
         "en": "Channels and contacts are set in config.py; tokens and the email password come from .streamlit/secrets.toml. Default: the specialists' dashboard only, with no setup.",
-        "ar": "القنوات والاتصالات بتتظبط من config.py، والتوكنات وكلمة سر الإيميل من .streamlit/secrets.toml. الافتراضي: لوحة المختصين بس، من غير أي إعداد.",
+        "ar": "أي قناة أو إيميل بيتظبط من config.py، والتوكنات وباسورد الإيميل من .streamlit/secrets.toml. ولو مظبطتش حاجة، البلاغات بتظهر على لوحة المختصين وبس.",
     },
     "spec.channels.channel": {"en": "Channel", "ar": "القناة"},
     "spec.channels.on": {"en": "On", "ar": "شغالة"},
@@ -209,19 +218,19 @@ STRINGS: dict[str, dict[str, str]] = {
     "channel.problem.off": {"en": "Off", "ar": "مقفول"},
     "channel.problem.missing_token": {
         "en": "On, but the bot token is missing",
-        "ar": "شغّال بس ناقصه bot token",
+        "ar": "شغّال بس التوكن بتاع البوت ناقص",
     },
     "channel.problem.missing_chat": {
         "en": "On, but no chat id",
-        "ar": "شغّال بس مفيش chat id",
+        "ar": "شغّال بس مفيش رقم المحادثة (chat id)",
     },
     "channel.problem.missing_smtp": {
         "en": "On, but the SMTP settings are missing",
-        "ar": "شغّال بس ناقصه بيانات SMTP",
+        "ar": "شغّال بس بيانات SMTP ناقصة",
     },
     "channel.problem.missing_recipient": {
         "en": "On, but no specialist email address",
-        "ar": "شغّال بس مفيش إيميل لمختص",
+        "ar": "شغّال بس مفيش إيميل للمختص",
     },
     "channel.problem.ready": {"en": "Ready", "ar": "تمام"},
     # --- errors ---------------------------------------------------------
@@ -248,12 +257,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "الملف ده مش صورة JPEG أو PNG مقروءة. جرّب صورة تانية من الموبايل أو الكاميرا.",
     },
     "error.model": {
-        "en": "The detection model is not loaded. Check the connection for the first download, or download the weights into models/ as the README describes.",
-        "ar": "موديل الكشف مش محمّل. تأكد إن النت شغالة عشان الملف بيتحمّل أول مرة، أو حمّله بإيدك في مجلد models/ زي ما الـ README بيقول.",
+        "en": "The detector could not start on this server. That is a setup problem on our side, not a problem with your photo. Please try again in a few minutes.",
+        "ar": "الكشف مش قادر يشتغل على السيرفر دلوقتي. المشكلة عندنا إحنا مش في صورتك، فجرّب تاني بعد شوية.",
     },
     "error.model_download": {
         "en": "We could not download the detection model. Try again shortly, or download the weights into models/ by hand. ({problem})",
-        "ar": "مقدرناش نحمّل موديل الكشف. جرّب تاني بعد شوية، أو نزّل الملفات في models/ يدويًا. ({problem})",
+        "ar": "مقدرناش ننزّل موديل الكشف. جرّب تاني بعد شوية، أو نزّله بإيدك في مجلد models/. ({problem})",
     },
     "error.detection": {
         "en": "Something went wrong during detection: {problem}",
@@ -302,7 +311,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "summary.found": {"en": "We found {items}", "ar": "لقينا {items}"},
     "summary.worst": {
         "en": ", worst one {position} ({confidence}% confidence).",
-        "ar": "، أخطرهم {position} (ثقة {confidence}%).",
+        "ar": "، أشدهم {position} (ثقة {confidence}%).",
     },
     "summary.only": {
         "en": ", it is {position} ({confidence}% confidence).",
@@ -373,7 +382,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "map.popup.location": {"en": "Location", "ar": "الموقع"},
     "map.popup.duplicate": {
         "en": "Flagged as a possible duplicate",
-        "ar": "مبلّغ عليها كتكرار محتمل",
+        "ar": "متعلّم عليها كتكرار محتمل",
     },
     "map.popup.open_maps": {"en": "Open in Google Maps", "ar": "افتح في خرائط جوجل"},
     "map.tooltip": {"en": "Report {id}", "ar": "بلاغ {id}"},
