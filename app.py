@@ -290,7 +290,8 @@ RTL_CSS = """
 [data-testid="stSidebarUserContent"], .st-key-page-report, .st-key-page-specialists{ direction:rtl; }
 [data-testid="stSidebar"]{ border-right:0; border-left:1px solid var(--mt-line); }
 [data-testid="stMainBlockContainer"] :is(h1,h2,h3,h4,h5,h6){ text-align:right !important; line-height:1.45; }
-[data-testid="stMainBlockContainer"] h1{ line-height:1.45 !important; }
+[data-testid="stMainBlockContainer"] h1{ font-size:1.85rem; line-height:1.85 !important; letter-spacing:0 !important; margin:0 0 .5rem; }
+.mt-lede{ line-height:1.95 !important; }
 [data-testid="stMetricLabel"], [data-testid="stMetricValue"], [data-testid="stCaptionContainer"]{
   text-align:right !important;
 }
