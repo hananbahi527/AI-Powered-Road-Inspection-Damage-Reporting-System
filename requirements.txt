@@ -1,5 +1,11 @@
 # Python 3.11+; CPU and CUDA-enabled PyTorch installs are supported by Ultralytics.
 ultralytics==8.3.40
+# Pin torch/torchvision: a fresh Streamlit Cloud build resolves torch 2.15, whose
+# torch.load defaults to weights_only=True, and that refuses to unpickle the
+# RDD2022 checkpoint ("The detection model is not loaded"). 2.5.x is the pair
+# ultralytics 8.3.40 was released against.
+torch<2.6
+torchvision<0.21
 Pillow==11.1.0
 pytest==8.3.4
 
