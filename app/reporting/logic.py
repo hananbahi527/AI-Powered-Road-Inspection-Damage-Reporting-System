@@ -33,7 +33,7 @@ import tempfile
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 import folium
 
@@ -53,6 +53,9 @@ EARTH_RADIUS_METERS = 6_371_000.0
 DEFAULT_MAP_CENTER = (30.0444, 31.2357)  # Cairo
 DEFAULT_MAP_ZOOM = 6
 SINGLE_MARKER_ZOOM = 15
+# Below this many degrees of spread the reports sit on the same spot, so the
+# map keeps the street-level view instead of fitting to bounds.
+CLUSTER_SPREAD_DEGREES = 0.005
 
 # --- Model weights -------------------------------------------------------
 # Same pinned checkpoint the README documents (Hugging Face Space revision
@@ -476,8 +479,20 @@ def build_damage_map(
         if has_valid_coordinates(report):
             points.append((report, float(report["latitude"]), float(report["longitude"])))
 
+    latitudes = [point[1] for point in points]
+    longitudes = [point[2] for point in points]
+    spread = (
+        max(max(latitudes) - min(latitudes), max(longitudes) - min(longitudes))
+        if points
+        else 0.0
+    )
     if len(points) == 1:
         location = [points[0][1], points[0][2]]
+        zoom_start = SINGLE_MARKER_ZOOM
+    elif points and spread <= CLUSTER_SPREAD_DEGREES:
+        # Reports on the same corner: stay at street level instead of letting
+        # fit_bounds zoom out to the whole country.
+        location = [points[-1][1], points[-1][2]]
         zoom_start = SINGLE_MARKER_ZOOM
     else:
         location = [center[0], center[1]]
@@ -499,13 +514,10 @@ def build_damage_map(
             icon=folium.Icon(color=colour, icon="info-sign"),
         ).add_to(damage_map)
 
-    if len(points) > 1:
-        latitudes = [point[1] for point in points]
-        longitudes = [point[2] for point in points]
-        if (min(latitudes), min(longitudes)) != (max(latitudes), max(longitudes)):
-            damage_map.fit_bounds(
-                [[min(latitudes), min(longitudes)], [max(latitudes), max(longitudes)]]
-            )
+    if len(points) > 1 and spread > CLUSTER_SPREAD_DEGREES:
+        damage_map.fit_bounds(
+            [[min(latitudes), min(longitudes)], [max(latitudes), max(longitudes)]]
+        )
     return damage_map
 
 
@@ -546,15 +558,23 @@ def ltr(text: Any) -> str:
 
 
 def report_rows(
-    reports: Iterable[Mapping[str, Any]] | None, lang: str = DEFAULT_LANGUAGE
+    reports: Iterable[Mapping[str, Any]] | None,
+    lang: str = DEFAULT_LANGUAGE,
+    label: Callable[[str], str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Rows for the saved-reports table, newest first."""
+    """Rows for the saved-reports table, newest first.
+
+    ``label`` turns a raw model class name (``D40-Pothole``) into the plain name
+    the rest of the app shows. Storage keeps the raw name either way.
+    """
     rows = []
     for record in reports or []:
         if not isinstance(record, Mapping):
             continue
         report = normalize_report(record)
         labels = damage_labels(report["detections"])
+        if label is not None:
+            labels = sorted({label(name) for name in labels})
         location = (
             f"{float(report['latitude']):.5f}, {float(report['longitude']):.5f}"
             if has_valid_coordinates(report)
