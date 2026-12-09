@@ -715,16 +715,20 @@ def page_report(lang: str) -> None:
         _html(
             f"<p class='mt-note' dir='{_direction(lang)}'>{escape(t('report.location_howto', lang))}</p>"
         )
-        col_lat, col_lon = st.columns(2, gap="medium")
-        latitude_raw = col_lat.text_input(
-            t("report.lat_label", lang), key="input_lat", placeholder="30.0444"
-        )
-        longitude_raw = col_lon.text_input(
-            t("report.lon_label", lang), key="input_lon", placeholder="31.2357"
-        )
-        st.caption(t("report.location_example", lang))
+        # A form, so a typed coordinate is submitted with the click without the
+        # person having to press Enter in each field first.
+        with st.form("report_form", border=False, clear_on_submit=False):
+            col_lat, col_lon = st.columns(2, gap="medium")
+            latitude_raw = col_lat.text_input(
+                t("report.lat_label", lang), key="input_lat", placeholder="30.0444"
+            )
+            longitude_raw = col_lon.text_input(
+                t("report.lon_label", lang), key="input_lon", placeholder="31.2357"
+            )
+            st.caption(t("report.location_example", lang))
+            submitted = st.form_submit_button(t("report.submit", lang), type="primary")
 
-        if st.button(t("report.submit", lang), type="primary"):
+        if submitted:
             latitude, longitude, errors = logic.validate_coordinates(latitude_raw, longitude_raw)
             for field, code in errors.items():
                 st.error(logic.coordinate_error_text(field, code, lang))
@@ -876,7 +880,9 @@ def page_specialists(lang: str) -> None:
                 f"{escape(t('spec.storage_note', lang))}</p>"
             )
 
-        rows = logic.report_rows(reports, lang)
+        rows = logic.report_rows(
+            reports, lang, label=lambda name: _friendly_name(name, lang)
+        )
         if rows:
             with st.container(key="table-card"):
                 _html(_card_head(t("spec.table_title", lang), str(len(rows))))
