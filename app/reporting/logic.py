@@ -336,6 +336,15 @@ def _position_key(box: Mapping[str, Any], width: int, height: int) -> str:
     return f"pos.{vertical}_{horizontal}"
 
 
+def position_text(
+    box: Mapping[str, Any], width: int, height: int, lang: str = DEFAULT_LANGUAGE
+) -> str:
+    """Where one detection sits in the photo, in plain words."""
+    if not box:
+        return t("pos.unknown", lang)
+    return t(_position_key(box, width, height), lang)
+
+
 def _join_items(items: Sequence[str], lang: str) -> str:
     if not items:
         return ""
