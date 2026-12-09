@@ -2,3 +2,8 @@
 ultralytics==8.3.40
 Pillow==11.1.0
 pytest==8.3.4
+
+# Dashboard (issues #2-#6): Streamlit UI and the Folium map.
+# Streamlit Community Cloud needs Python 3.12 for streamlit 1.68.
+streamlit==1.68.0
+folium==0.20.0
