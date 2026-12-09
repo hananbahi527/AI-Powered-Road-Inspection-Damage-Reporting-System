@@ -1,3 +1,4 @@
+# Pinned build for Streamlit Community Cloud (see the torch note below).
 # Python 3.11+; CPU and CUDA-enabled PyTorch installs are supported by Ultralytics.
 ultralytics==8.3.40
 # Pin torch/torchvision: a fresh Streamlit Cloud build resolves torch 2.15, whose
