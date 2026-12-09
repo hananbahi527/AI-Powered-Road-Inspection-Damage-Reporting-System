@@ -412,6 +412,10 @@ def run_detection(uploaded, lang: str) -> dict | None:
             )
         except DetectionError as exc:
             st.error(_detection_error_message(exc, lang))
+            detail = str(exc).strip()
+            if detail:
+                # The short reason, so whoever runs the demo can act on it.
+                st.caption(detail[:400])
             return None
 
     cached = {
@@ -448,8 +452,45 @@ def detection_rows(payload: dict, lang: str) -> list[dict]:
     return rows
 
 
+def _friendly_name(class_name: str, lang: str) -> str:
+    """Plain name for one model class: the damage family, in the reader's language."""
+    family = logic.damage_family(class_name)
+    return t(f"type.{family}", lang) if family else t("type.unknown", lang)
+
+
 def detections_table_html(payload: dict, lang: str) -> str:
-    """The detections as a plain data table: no index column, numbers on the end."""
+    """The detections a citizen can read: what it is, where it is, how sure."""
+    rows = payload.get("detections") or []
+    if not rows:
+        return ""
+    width = int(payload.get("image_width") or 0)
+    height = int(payload.get("image_height") or 0)
+    head = (
+        f"<tr><th>{escape(t('report.table.type', lang))}</th>"
+        f"<th>{escape(t('report.table.where', lang))}</th>"
+        f"<th style='text-align:end'>{escape(t('report.table.confidence', lang))}</th></tr>"
+    )
+    body = []
+    for detection in rows:
+        confidence = detection.get("confidence")
+        confidence_text = f"{float(confidence) * 100:.0f}%" if confidence is not None else "—"
+        name = escape(_friendly_name(str(detection.get("class_name") or ""), lang))
+        where = escape(logic.position_text(detection.get("bbox") or {}, width, height, lang))
+        body.append(
+            "<tr>"
+            f"<td><span class='mt-type'><span class='mt-dot'></span>{name}</span></td>"
+            f"<td class='mt-box'>{where}</td>"
+            f"<td class='mt-num'>{escape(confidence_text)}</td>"
+            "</tr>"
+        )
+    return (
+        f"<table class='mt-table' dir='{_direction(lang)}'><thead>{head}</thead>"
+        f"<tbody>{''.join(body)}</tbody></table>"
+    )
+
+
+def raw_detections_table_html(payload: dict, lang: str) -> str:
+    """The raw model output, for anyone who wants the class code and the pixel box."""
     rows = payload.get("detections") or []
     if not rows:
         return ""
@@ -653,6 +694,8 @@ def page_report(lang: str) -> None:
         table = detections_table_html(payload, lang)
         if table:
             _html(table)
+            with st.expander(t("result.technical", lang)):
+                _html(raw_detections_table_html(payload, lang))
         else:
             _html(
                 f"<p class='mt-note' dir='{_direction(lang)}'>"
@@ -668,6 +711,9 @@ def page_report(lang: str) -> None:
         _html(_card_head(t("report.location_title", lang)))
         _html(
             f"<p class='mt-note' dir='{_direction(lang)}'>{escape(t('report.location_hint', lang))}</p>"
+        )
+        _html(
+            f"<p class='mt-note' dir='{_direction(lang)}'>{escape(t('report.location_howto', lang))}</p>"
         )
         col_lat, col_lon = st.columns(2, gap="medium")
         latitude_raw = col_lat.text_input(
