@@ -225,6 +225,7 @@ def normalize_report(record: Mapping[str, Any]) -> dict[str, Any]:
         "longitude": record.get("longitude"),
         "timestamp": timestamp,
         "is_duplicate": bool(is_duplicate),
+        "comment": record.get("comment"),
     }
 
 
@@ -463,6 +464,12 @@ def _popup_html(
         if report.get("is_duplicate")
         else ""
     )
+    note = str(report.get("comment") or "").strip()
+    note_row = (
+        "<br><b>" + escape(t("map.popup.comment", lang)) + ":</b> " + escape(note)
+        if note
+        else ""
+    )
     direction = "rtl" if is_rtl(lang) else "ltr"
     return f"""
     <div dir="{direction}" style="font-family: system-ui, sans-serif; min-width: 200px; line-height: 1.6;">
@@ -471,7 +478,7 @@ def _popup_html(
         <b>{escape(t("map.popup.type", lang))}:</b> {damage_text}<br>
         <b>{escape(t("map.popup.confidence", lang))}:</b> {escape(confidence) if confidence else "—"}<br>
         <b>{escape(t("map.popup.date", lang))}:</b> {escape(format_local_time(report.get("timestamp")))}<br>
-        <b>{escape(t("map.popup.location", lang))}:</b> {latitude:.5f}, {longitude:.5f}{duplicate_row}<br>
+        <b>{escape(t("map.popup.location", lang))}:</b> {latitude:.5f}, {longitude:.5f}{duplicate_row}{note_row}<br>
         <a href="{maps_url}" target="_blank" rel="noopener noreferrer">{escape(t("map.popup.open_maps", lang))}</a>
     </div>
     """
@@ -611,6 +618,8 @@ def report_rows(
                 t("spec.table.duplicate", lang): t(
                     "common.yes" if report["is_duplicate"] else "common.no", lang
                 ),
+                t("spec.table.comment", lang): str(report.get("comment") or "").strip()
+                or "—",
                 "_sort": str(report["timestamp"] or ""),
             }
         )
