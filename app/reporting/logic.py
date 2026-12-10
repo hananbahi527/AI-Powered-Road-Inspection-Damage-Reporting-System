@@ -53,6 +53,19 @@ EARTH_RADIUS_METERS = 6_371_000.0
 DEFAULT_MAP_CENTER = (30.0444, 31.2357)  # Cairo
 DEFAULT_MAP_ZOOM = 6
 SINGLE_MARKER_ZOOM = 15
+
+# Satellite imagery as the base layer: at the places citizens report from, the
+# OpenStreetMap base has almost no detail (Zewail City itself is not mapped),
+# while the imagery shows the actual road. The street layer stays one click away.
+IMAGERY_TILES = (
+    "https://server.arcgisonline.com/ArcGIS/rest/services/"
+    "World_Imagery/MapServer/tile/{z}/{y}/{x}"
+)
+IMAGERY_ATTRIBUTION = (
+    "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, "
+    "and the GIS User Community"
+)
+STREET_TILES = "OpenStreetMap"
 # Below this many degrees of spread the reports sit on the same spot, so the
 # map keeps the street-level view instead of fitting to bounds.
 CLUSTER_SPREAD_DEGREES = 0.005
@@ -499,8 +512,15 @@ def build_damage_map(
         zoom_start = zoom
 
     damage_map = folium.Map(
-        location=location, zoom_start=zoom_start, control_scale=True, tiles="OpenStreetMap"
+        location=location,
+        zoom_start=zoom_start,
+        control_scale=True,
+        tiles=IMAGERY_TILES,
+        attr=IMAGERY_ATTRIBUTION,
+        name=t("map.layer.imagery", lang),
     )
+    folium.TileLayer(STREET_TILES, name=t("map.layer.street", lang)).add_to(damage_map)
+    folium.LayerControl(collapsed=True).add_to(damage_map)
 
     for report, latitude, longitude in points:
         families = {damage_family(label) for label in damage_labels(report["detections"])}
