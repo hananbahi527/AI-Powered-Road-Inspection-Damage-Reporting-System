@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/issue-1-road-damage-detection
+      - feat/full-dashboard
   pull_request:
     branches:
       - main
