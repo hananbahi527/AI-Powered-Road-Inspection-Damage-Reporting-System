@@ -313,8 +313,7 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 /* --- the detection table (hand-built: no index, numbers aligned) --- */
 .mt-table{ width:100%; max-width:100%; border-collapse:separate; border-spacing:0; font-size:.88rem; margin-top:.35rem; table-layout:fixed; }
 .mt-table th, .mt-table td{ overflow-wrap:anywhere; word-break:break-word; }
-/* The confidence column stays narrow; the two text columns share what is left. */
-.mt-table-detect th:nth-child(3), .mt-table-detect td:nth-child(3){ width:5rem; }
+/* The confidence column keeps its own width on a phone; see the small-screen block. */
 /* The raw table keeps its natural widths; it stacks on a phone instead. */
 .mt-table-raw{ table-layout:auto; }
 .mt-table th{
