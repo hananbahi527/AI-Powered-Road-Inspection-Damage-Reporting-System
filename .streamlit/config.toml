@@ -1,0 +1,10 @@
+# Warm dark theme for the dashboard: canvas #20212B, panels #2D4354, ink #FED7A5,
+# accent #9E6752, muted #73766A, lines #534145. app.py carries the rest of the styling;
+# this file makes Streamlit's own widgets and data tables follow the same palette.
+[theme]
+base = "dark"
+primaryColor = "#9E6752"
+backgroundColor = "#20212B"
+secondaryBackgroundColor = "#2D4354"
+textColor = "#FED7A5"
+font = "sans serif"
