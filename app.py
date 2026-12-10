@@ -987,7 +987,7 @@ def _pick_map(lang: str = "en") -> tuple[float, float] | None:
     state = st_folium(
         pick_map,
         height=340,
-        use_container_width=True,
+        width=None,  # container width, without the deprecated use_container_width
         key="pick_map",
         returned_objects=["last_clicked"],
     )
