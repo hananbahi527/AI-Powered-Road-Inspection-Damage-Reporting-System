@@ -592,13 +592,18 @@ def save_report(
     return database.create_report(report_data)
 
 
-def specialists_notice(notice: dict | None, lang: str) -> None:
+def specialists_notice(
+    notice: dict | None,
+    lang: str,
+    title_key: str = "notify.spec.card_title",
+    key: str = "notice-card",
+) -> None:
     """Who the specialist notice is for and what it says. Prepared, never sent."""
     if not notice:
         return
     count = int(notice.get("count") or 0)
-    with st.container(key="notice-card"):
-        _html(_card_head(t("notify.spec.card_title", lang)))
+    with st.container(key=key):
+        _html(_card_head(t(title_key, lang)))
         if count == 1:
             st.markdown(t("notify.spec.title_one", lang))
         elif count > 1:
@@ -623,8 +628,8 @@ def notification_lines(results: list[dict], lang: str) -> None:
     waiting = [item for item in results if item["status"] == NOT_CONFIGURED]
 
     if sent:
-        channels = " · ".join(f"{item['label']} ✓" for item in sent)
-        st.success(f"{t('notify.summary_prefix', lang)}: {channels}")
+        channels = " · ".join(item["label"] for item in sent)
+        st.success(f"{t('notify.summary_prepared', lang)}: {channels}")
     for item in waiting:
         st.caption(f"{item['label']}: {item['detail']}")
     for item in failed:
@@ -1061,11 +1066,12 @@ def page_specialists(lang: str) -> None:
 
     if reports:
         latest_report = max(reports, key=lambda item: item.get("timestamp") or "")
-        with st.container(key="notice-card"):
-            _html(_card_head(t("spec.notice_title", lang)))
-            specialists_notice(
-                specialists_prepared(latest_report, config.settings(), lang), lang
-            )
+        specialists_notice(
+            specialists_prepared(latest_report, config.settings(), lang),
+            lang,
+            title_key="spec.notice_title",
+            key="notice-card-dashboard",
+        )
 
     with st.expander(t("spec.channels_expander", lang)):
         states = config.channel_states(config.settings())
