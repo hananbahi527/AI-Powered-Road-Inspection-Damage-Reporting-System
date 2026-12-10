@@ -173,6 +173,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "Recorded at {time} Cairo time",
         "ar": "وقت التسجيل: {time} بتوقيت القاهرة",
     },
+    "report.thanks": {
+        "en": "Thank you. Your report is saved and the specialists will see it.",
+        "ar": "شكراً لبلاغك. تم تسجيل البلاغ والمختصين هيشوفوه.",
+    },
     "report.save_failed": {
         "en": "We could not save the report: {problem}",
         "ar": "مقدرناش نحفظ البلاغ: {problem}",
