@@ -360,6 +360,12 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .mt-saved-id{ font-family:var(--mt-mono); font-size:.82rem; background:var(--mt-line-soft); padding:.12rem .4rem; border-radius:5px; }
 
 /* --- small screens --- */
+@media (min-width:901px){
+  /* On a laptop the header is hidden, and the only control that reopens a
+     collapsed sidebar lives in it. Hide the collapse button instead, so the
+     sidebar (and the language switch inside it) is always reachable. */
+  [data-testid="stSidebarCollapseButton"]{ display:none !important; }
+}
 @media (max-width:900px){
   /* Streamlit moves the sidebar toggle into the header on narrow screens, and the
      chrome rule above hides that header, which leaves phones with no way to reach
