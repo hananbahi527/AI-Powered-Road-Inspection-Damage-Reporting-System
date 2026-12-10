@@ -284,15 +284,20 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .st-key-location-card [data-testid="stIFrame"] iframe{ width:100% !important; display:block; }
 
 /* --- the detection table (hand-built: no index, numbers aligned) --- */
-.mt-table{ width:100%; border-collapse:separate; border-spacing:0; font-size:.88rem; margin-top:.35rem; }
+.mt-table{ width:100%; max-width:100%; border-collapse:separate; border-spacing:0; font-size:.88rem; margin-top:.35rem; table-layout:fixed; }
+.mt-table th, .mt-table td{ overflow-wrap:anywhere; word-break:break-word; }
+/* The confidence column stays narrow; the two text columns share what is left. */
+.mt-table-detect th:nth-child(3), .mt-table-detect td:nth-child(3){ width:4.2rem; }
+/* The raw table keeps its natural widths; it stacks on a phone instead. */
+.mt-table-raw{ table-layout:auto; }
 .mt-table th{
   text-align:start; font-size:.7rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase;
   color:var(--mt-ink-3); padding:.45rem .6rem; border-bottom:1px solid var(--mt-line);
 }
 .mt-table td{ padding:.62rem .6rem; border-bottom:1px solid var(--mt-line-soft); color:var(--mt-ink-2); vertical-align:middle; }
 .mt-table tr:last-child td{ border-bottom:0; }
-.mt-table td.mt-num{ text-align:end; font-variant-numeric:tabular-nums; font-weight:600; color:var(--mt-ink); }
-.mt-table td.mt-box{ font-family:var(--mt-mono); font-size:.78rem; color:var(--mt-ink-3); text-align:end; white-space:nowrap; }
+.mt-table td.mt-num{ text-align:end; font-variant-numeric:tabular-nums; font-weight:600; color:var(--mt-ink); white-space:nowrap; }
+.mt-table td.mt-box{ font-family:var(--mt-mono); font-size:.78rem; color:var(--mt-ink-3); text-align:end; white-space:normal; }
 .mt-type{ display:inline-flex; align-items:center; gap:.5rem; }
 .mt-type .mt-dot{ width:7px; height:7px; border-radius:50%; background:var(--mt-accent); flex:none; }
 .mt-type code{ font-family:var(--mt-mono); font-size:.8rem; color:var(--mt-ink); background:transparent; }
@@ -345,10 +350,25 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 @media (max-width:600px){
   [data-testid="stMainBlockContainer"]{ padding:1.1rem .7rem 2.4rem; }
   [data-testid="stMainBlockContainer"] h1{ font-size:1.5rem; }
-  .mt-table{ font-size:.72rem; }
-  .mt-table th, .mt-table td{ padding:.42rem .4rem; }
+  .mt-table{ font-size:.76rem; }
+  .mt-table th, .mt-table td{ padding:.42rem .35rem; }
   .mt-brand-name{ font-size:.95rem; }
   .mt-brand-sub{ font-size:.72rem; }
+  /* The raw output is the widest thing on the page: one labelled block per
+     detection beats a table that cannot fit in 390px. */
+  .mt-table-raw thead{ display:none; }
+  .mt-table-raw, .mt-table-raw tbody, .mt-table-raw tr, .mt-table-raw td{ display:block; width:auto; }
+  .mt-table-raw tr{ padding:.45rem 0; border-bottom:1px solid var(--mt-line-soft); }
+  .mt-table-raw tr:last-child{ border-bottom:0; }
+  .mt-table-raw td{
+    display:flex; gap:.6rem; align-items:baseline; justify-content:space-between;
+    text-align:start !important; border:0; padding:.15rem 0;
+  }
+  .mt-table-raw td::before{
+    content:attr(data-label); flex:0 0 auto; color:var(--mt-ink-3);
+    font-size:.66rem; letter-spacing:.06em; text-transform:uppercase;
+  }
+  .mt-table-raw td.mt-box{ white-space:normal; overflow-wrap:anywhere; text-align:end !important; }
 }
 """
 
@@ -547,7 +567,11 @@ def detections_table_html(payload: dict, lang: str) -> str:
         confidence = detection.get("confidence")
         confidence_text = f"{float(confidence) * 100:.0f}%" if confidence is not None else "—"
         name = escape(_friendly_name(str(detection.get("class_name") or ""), lang))
-        where = escape(logic.position_text(detection.get("bbox") or {}, width, height, lang))
+        where = escape(
+            logic.position_text(
+                detection.get("bbox") or {}, width, height, lang, short=True
+            )
+        )
         body.append(
             "<tr>"
             f"<td><span class='mt-type'><span class='mt-dot'></span>{name}</span></td>"
@@ -556,7 +580,7 @@ def detections_table_html(payload: dict, lang: str) -> str:
             "</tr>"
         )
     return (
-        f"<table class='mt-table' dir='{_direction(lang)}'><thead>{head}</thead>"
+        f"<table class='mt-table mt-table-detect' dir='{_direction(lang)}'><thead>{head}</thead>"
         f"<tbody>{''.join(body)}</tbody></table>"
     )
 
@@ -566,10 +590,13 @@ def raw_detections_table_html(payload: dict, lang: str) -> str:
     rows = payload.get("detections") or []
     if not rows:
         return ""
+    label_type = escape(t("report.table.type", lang), quote=True)
+    label_conf = escape(t("report.table.confidence", lang), quote=True)
+    label_box = escape(t("report.table.box", lang), quote=True)
     head = (
-        f"<tr><th>{escape(t('report.table.type', lang))}</th>"
-        f"<th style='text-align:end'>{escape(t('report.table.confidence', lang))}</th>"
-        f"<th style='text-align:end'>{escape(t('report.table.box', lang))}</th></tr>"
+        f"<tr><th>{label_type}</th>"
+        f"<th style='text-align:end'>{label_conf}</th>"
+        f"<th style='text-align:end'>{label_box}</th></tr>"
     )
     body = []
     for detection in rows:
@@ -582,13 +609,14 @@ def raw_detections_table_html(payload: dict, lang: str) -> str:
         name = escape(str(detection.get("class_name") or "—"))
         body.append(
             "<tr>"
-            f"<td><span class='mt-type'><span class='mt-dot'></span><code>{name}</code></span></td>"
-            f"<td class='mt-num'>{escape(confidence_text)}</td>"
-            f"<td class='mt-box'>{escape(box_text)}</td>"
+            f"<td data-label='{label_type}'>"
+            f"<span class='mt-type'><span class='mt-dot'></span><code>{name}</code></span></td>"
+            f"<td class='mt-num' data-label='{label_conf}'>{escape(confidence_text)}</td>"
+            f"<td class='mt-box' data-label='{label_box}'>{escape(box_text)}</td>"
             "</tr>"
         )
     return (
-        f"<table class='mt-table' dir='{_direction(lang)}'><thead>{head}</thead>"
+        f"<table class='mt-table mt-table-raw' dir='{_direction(lang)}'><thead>{head}</thead>"
         f"<tbody>{''.join(body)}</tbody></table>"
     )
 
