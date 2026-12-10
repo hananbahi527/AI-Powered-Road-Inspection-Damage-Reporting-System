@@ -1065,13 +1065,13 @@ def page_specialists(lang: str) -> None:
                     height=min(430, 40 + 35 * len(rows)),
                     column_config={
                         t("spec.table.id", lang): st.column_config.TextColumn(
-                            t("spec.table.id", lang), width="medium"
+                            t("spec.table.id", lang), width="small"
                         ),
                         t("spec.table.date", lang): st.column_config.TextColumn(
                             t("spec.table.date", lang), width="small"
                         ),
                         t("spec.table.type", lang): st.column_config.TextColumn(
-                            t("spec.table.type", lang), width="large"
+                            t("spec.table.type", lang), width="medium"
                         ),
                         t("spec.table.location", lang): st.column_config.TextColumn(
                             t("spec.table.location", lang), width="small"
