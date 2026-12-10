@@ -49,6 +49,17 @@
 - Detection is a research model. It misses damage and produces false positives, and it is no substitute for a person looking at the road.
 - The Specialists access code is a demo gate, not authentication.
 
+## Deferred work
+
+Known and deliberately left for after the demo:
+
+- **Specialists access code.** `app.py` still falls back to a hardcoded code when `MATAB_SPECIALISTS_CODE` is not set. It should fail closed with a configuration error instead.
+- **Upload size limit.** There is no byte-size limit on uploads. The uploader caps at 200 MB per file, and the detector rejects images above 40 megapixels.
+- **Temporary files.** The upload directory is created with `tempfile.mkdtemp()` and is not removed afterwards.
+- **Duplicate record.** A report stores whether a possible duplicate exists, not which report matched it.
+- **Database tests.** There is no dedicated `tests/test_database.py`; the app-flow tests exercise the storage path indirectly.
+- **PR #13.** The separate map and duplicate modules from PR #13 are not integrated. This branch ships its own map and duplicate rule in `app/reporting/logic.py`.
+
 
 
 ## Overview
