@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <style>
   html, body { margin: 0; padding: 0; background: transparent; }
-  .row { display: flex; align-items: center; }
+  .row { display: flex; align-items: center; justify-content: flex-start; }
   button {
     display: inline-flex; align-items: center; gap: 8px;
     padding: 8px 14px; border-radius: 999px; cursor: pointer;
-    border: 1px solid #c9483a; background: #ffffff; color: #b03a2b;
+    border: 1px solid #9E6752; background: #785246; color: #FED7A5;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 0.92rem;
   }
-  button:hover { background: #fdf1ef; }
+  button:hover { background: #6E4A3F; border-color: #FED7A5; }
+  button:focus-visible { outline: 2px solid #FED7A5; outline-offset: 2px; }
   button:disabled { opacity: 0.65; cursor: progress; }
   .pin { font-size: 0.95rem; line-height: 1; }
 </style>
