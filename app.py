@@ -49,6 +49,7 @@ import folium
 
 import config
 from app.detection import DetectionError, detect_road_damage
+from app import geolocate
 from app.detection.detector import ImageInputError, ModelLoadError, ModelWeightsError
 from app.i18n import DEFAULT_LANGUAGE, LANGUAGES, is_rtl, t
 from app.notifications import (
@@ -805,9 +806,32 @@ def page_report(lang: str) -> None:
         _html(
             f"<p class='mt-note' dir='{_direction(lang)}'>{escape(t('report.pick_hint', lang))}</p>"
         )
+        located = geolocate.use_location(
+            lang, label=t("geo.button", lang), key="geo-pick"
+        )
+        point, geo_error = geolocate.parse_result(located)
+        if geo_error:
+            st.caption(t("geo.error." + geo_error, lang))
+        elif point is not None and point != st.session_state.get("geo_applied"):
+            # The browser's own position wins until the citizen moves the pin.
+            st.session_state["geo_applied"] = point
+            st.session_state["picked_point"] = point
+            st.session_state["geo_accuracy"] = geolocate.accuracy_of(located)
+        if st.session_state.get("geo_applied"):
+            st.caption(
+                t(
+                    "geo.set",
+                    lang,
+                    metres=_accuracy_text(st.session_state.get("geo_accuracy"), lang),
+                )
+            )
+        st.caption(t("geo.hint", lang))
+
         picked = _pick_map(lang)
         if picked is not None:
             st.session_state["picked_point"] = picked
+            st.session_state["geo_applied"] = None
+            st.session_state["geo_accuracy"] = None
         chosen = st.session_state.get("picked_point")
 
         # A form, so the note and the click are submitted together.
@@ -911,10 +935,20 @@ def _show_saved(saved: dict, lang: str) -> None:
         if st.button(t("report.new", lang)):
             st.session_state["upload_round"] = st.session_state.get("upload_round", 0) + 1
             for key in (
-                "detection", "saved", "input_lat", "input_lon", "picked_point", "input_comment",
+                "detection", "saved", "input_lat", "input_lon", "picked_point",
+                "input_comment", "geo_applied", "geo_accuracy",
             ):
                 st.session_state.pop(key, None)
             st.rerun()
+
+
+def _accuracy_text(metres: float | None, lang: str) -> str:
+    """Rounded accuracy for the sentence under the map; "?" when unknown."""
+    if metres is None:
+        return "?"
+    if metres < 1000:
+        return str(int(round(metres)))
+    return str(int(round(metres / 1000)))
 
 
 def _pick_map(lang: str = "en") -> tuple[float, float] | None:
