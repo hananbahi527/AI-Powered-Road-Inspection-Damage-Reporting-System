@@ -519,7 +519,9 @@ def build_damage_map(
         attr=IMAGERY_ATTRIBUTION,
         name=t("map.layer.imagery", lang),
     )
-    folium.TileLayer(STREET_TILES, name=t("map.layer.street", lang)).add_to(damage_map)
+    folium.TileLayer(
+        STREET_TILES, name=t("map.layer.street", lang), show=False
+    ).add_to(damage_map)
     folium.LayerControl(collapsed=True).add_to(damage_map)
 
     for report, latitude, longitude in points:
