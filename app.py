@@ -131,7 +131,34 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
   font-family:"Material Symbols Rounded" !important;
 }
 [data-testid="stAppViewContainer"] :is(code,.mt-box,.mt-table td.mt-box){ font-family:var(--mt-mono) !important; }
-[data-testid="stAppViewContainer"]{ background:var(--mt-canvas); }
+/* The page canvas is the palette card's own gradient: warm mauve-brown at the top,
+   warming through terracotta, sand and cream at the middle, cooling to blue-grey at
+   the bottom. Fixed to the viewport so the bands stay soft and never band hard as
+   the page grows. Cards, panels and tables stay solid --mt-surface on top of it. */
+[data-testid="stAppViewContainer"]{
+  background-color:var(--mt-canvas);
+  background-image:linear-gradient(180deg,
+    #4B3940 0%,
+    #534145 9%,
+    #61464A 16%,
+    #7A534F 24%,
+    #8F5F51 32%,
+    #A67058 39%,
+    #BE8767 45%,
+    #D7A47F 51%,
+    #EDC496 57%,
+    #FED7A5 63%,
+    #EBC49F 69%,
+    #C4B098 75%,
+    #9A9184 81%,
+    #6F7A7C 87%,
+    #425A66 93%,
+    #2D4354 97%,
+    #24343F 100%);
+  background-repeat:no-repeat;
+  background-attachment:fixed;
+  background-size:100% 100%;
+}
 [data-testid="stMainBlockContainer"]{ max-width:1240px; padding:2.5rem 2.5rem 5rem; margin:0 auto; }
 [data-testid="stMainBlockContainer"] h1{
   font-size:2.15rem; line-height:1.22; font-weight:650; letter-spacing:-.025em;
