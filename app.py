@@ -287,7 +287,7 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .mt-table{ width:100%; max-width:100%; border-collapse:separate; border-spacing:0; font-size:.88rem; margin-top:.35rem; table-layout:fixed; }
 .mt-table th, .mt-table td{ overflow-wrap:anywhere; word-break:break-word; }
 /* The confidence column stays narrow; the two text columns share what is left. */
-.mt-table-detect th:nth-child(3), .mt-table-detect td:nth-child(3){ width:4.2rem; }
+.mt-table-detect th:nth-child(3), .mt-table-detect td:nth-child(3){ width:5rem; }
 /* The raw table keeps its natural widths; it stacks on a phone instead. */
 .mt-table-raw{ table-layout:auto; }
 .mt-table th{
@@ -352,6 +352,8 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
   [data-testid="stMainBlockContainer"] h1{ font-size:1.5rem; }
   .mt-table{ font-size:.76rem; }
   .mt-table th, .mt-table td{ padding:.42rem .35rem; }
+  /* The column header must not break mid-word on a phone. */
+  .mt-table th{ font-size:.62rem; letter-spacing:.04em; }
   .mt-brand-name{ font-size:.95rem; }
   .mt-brand-sub{ font-size:.72rem; }
   /* The raw output is the widest thing on the page: one labelled block per
