@@ -352,8 +352,13 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
   [data-testid="stMainBlockContainer"] h1{ font-size:1.5rem; }
   .mt-table{ font-size:.76rem; }
   .mt-table th, .mt-table td{ padding:.42rem .35rem; }
-  /* The column header must not break mid-word on a phone. */
+  /* The column header must not break mid-word on a phone: let the two text
+     columns size themselves and keep the confidence column on one line. */
   .mt-table th{ font-size:.62rem; letter-spacing:.04em; }
+  .mt-table-detect{ table-layout:auto; }
+  .mt-table-detect th:nth-child(3), .mt-table-detect td:nth-child(3){
+    width:auto; white-space:nowrap;
+  }
   .mt-brand-name{ font-size:.95rem; }
   .mt-brand-sub{ font-size:.72rem; }
   /* The raw output is the widest thing on the page: one labelled block per
