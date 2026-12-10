@@ -293,6 +293,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "البلاغ ظاهر على خريطة المختصين.",
     },
     "notify.summary_prefix": {"en": "Notified", "ar": "الإشعار"},
+    "notify.summary_prepared": {"en": "Prepared", "ar": "اتجهّز"},
     "notify.off": {"en": "Off in config.py.", "ar": "مقفول في config.py."},
     "notify.sent_chats": {
         "en": "Sent to {count} chat(s).",
