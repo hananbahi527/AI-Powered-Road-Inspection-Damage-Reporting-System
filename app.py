@@ -131,7 +131,38 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
   font-family:"Material Symbols Rounded" !important;
 }
 [data-testid="stAppViewContainer"] :is(code,.mt-box,.mt-table td.mt-box){ font-family:var(--mt-mono) !important; }
-[data-testid="stAppViewContainer"]{ background:var(--mt-canvas); }
+/* The page canvas is the palette card's own gradient: warm mauve-brown at the top,
+   warming through terracotta, sand and cream at the middle, cooling to blue-grey at
+   the bottom. Fixed to the viewport so the bands stay soft and never band hard as
+   the page grows. Cards, panels and tables stay solid --mt-surface on top of it. */
+[data-testid="stAppViewContainer"]{
+  background-color:var(--mt-canvas);
+  background-image:linear-gradient(180deg,
+    #554246 0%,
+    #5F4747 5%,
+    #6A4C4A 10%,
+    #78534B 15%,
+    #81594F 20%,
+    #8F6050 25%,
+    #9A6553 30%,
+    #AE7B60 35%,
+    #C89777 40%,
+    #DFB48A 45%,
+    #F7CEA0 50%,
+    #E8C79C 55%,
+    #C9B18D 60%,
+    #A99B80 65%,
+    #8B8673 70%,
+    #717469 75%,
+    #636965 80%,
+    #566061 85%,
+    #47565D 90%,
+    #3A4C58 95%,
+    #2E4354 100%);
+  background-repeat:no-repeat;
+  background-attachment:fixed;
+  background-size:100% 100%;
+}
 [data-testid="stMainBlockContainer"]{ max-width:1240px; padding:2.5rem 2.5rem 5rem; margin:0 auto; }
 [data-testid="stMainBlockContainer"] h1{
   font-size:2.15rem; line-height:1.22; font-weight:650; letter-spacing:-.025em;
@@ -212,6 +243,15 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .mt-card-head h3{ margin:0; font-size:1rem; font-weight:600; color:var(--mt-ink); letter-spacing:-.01em; }
 .mt-card-head .mt-side{ font-size:.78rem; color:var(--mt-ink-3); }
 .mt-note{ font-size:.8rem !important; color:var(--mt-ink-3) !important; line-height:1.55 !important; margin:.35rem 0 0 !important; }
+/* This one caption sits on the page gradient instead of on a card, so it carries
+   its own soft dark backing and a lighter tone to stay readable over any band. */
+.st-key-demo-note [data-testid="stCaptionContainer"]{
+  display:inline-block; background:rgba(32,33,43,.78);
+  padding:.3rem .65rem !important; border-radius:6px;
+}
+.st-key-demo-note [data-testid="stCaptionContainer"] p{
+  color:var(--mt-ink-2) !important; font-size:.8rem !important;
+}
 
 /* --- stat cards --- */
 .st-key-stat-total, .st-key-stat-today, .st-key-stat-dupes, .st-key-stat-latest{
@@ -284,15 +324,19 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .st-key-location-card [data-testid="stIFrame"] iframe{ width:100% !important; display:block; }
 
 /* --- the detection table (hand-built: no index, numbers aligned) --- */
-.mt-table{ width:100%; border-collapse:separate; border-spacing:0; font-size:.88rem; margin-top:.35rem; }
+.mt-table{ width:100%; max-width:100%; border-collapse:separate; border-spacing:0; font-size:.88rem; margin-top:.35rem; table-layout:fixed; }
+.mt-table th, .mt-table td{ overflow-wrap:anywhere; word-break:break-word; }
+/* The confidence column keeps its own width on a phone; see the small-screen block. */
+/* The raw table keeps its natural widths; it stacks on a phone instead. */
+.mt-table-raw{ table-layout:auto; }
 .mt-table th{
   text-align:start; font-size:.7rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase;
   color:var(--mt-ink-3); padding:.45rem .6rem; border-bottom:1px solid var(--mt-line);
 }
 .mt-table td{ padding:.62rem .6rem; border-bottom:1px solid var(--mt-line-soft); color:var(--mt-ink-2); vertical-align:middle; }
 .mt-table tr:last-child td{ border-bottom:0; }
-.mt-table td.mt-num{ text-align:end; font-variant-numeric:tabular-nums; font-weight:600; color:var(--mt-ink); }
-.mt-table td.mt-box{ font-family:var(--mt-mono); font-size:.78rem; color:var(--mt-ink-3); text-align:end; white-space:nowrap; }
+.mt-table td.mt-num{ text-align:end; font-variant-numeric:tabular-nums; font-weight:600; color:var(--mt-ink); white-space:nowrap; }
+.mt-table td.mt-box{ font-family:var(--mt-mono); font-size:.78rem; color:var(--mt-ink-3); text-align:end; white-space:normal; }
 .mt-type{ display:inline-flex; align-items:center; gap:.5rem; }
 .mt-type .mt-dot{ width:7px; height:7px; border-radius:50%; background:var(--mt-accent); flex:none; }
 .mt-type code{ font-family:var(--mt-mono); font-size:.8rem; color:var(--mt-ink); background:transparent; }
@@ -328,6 +372,12 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .mt-saved-id{ font-family:var(--mt-mono); font-size:.82rem; background:var(--mt-line-soft); padding:.12rem .4rem; border-radius:5px; }
 
 /* --- small screens --- */
+@media (min-width:901px){
+  /* On a laptop the header is hidden, and the only control that reopens a
+     collapsed sidebar lives in it. Hide the collapse button instead, so the
+     sidebar (and the language switch inside it) is always reachable. */
+  [data-testid="stSidebarCollapseButton"]{ display:none !important; }
+}
 @media (max-width:900px){
   /* Streamlit moves the sidebar toggle into the header on narrow screens, and the
      chrome rule above hides that header, which leaves phones with no way to reach
@@ -345,10 +395,32 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 @media (max-width:600px){
   [data-testid="stMainBlockContainer"]{ padding:1.1rem .7rem 2.4rem; }
   [data-testid="stMainBlockContainer"] h1{ font-size:1.5rem; }
-  .mt-table{ font-size:.72rem; }
-  .mt-table th, .mt-table td{ padding:.42rem .4rem; }
+  .mt-table{ font-size:.76rem; }
+  .mt-table th, .mt-table td{ padding:.42rem .35rem; }
+  /* The column header must not break mid-word on a phone: let the two text
+     columns size themselves and keep the confidence column on one line. */
+  .mt-table th{ font-size:.62rem; letter-spacing:.04em; }
+  .mt-table-detect{ table-layout:auto; }
+  .mt-table-detect th:nth-child(3), .mt-table-detect td:nth-child(3){
+    width:auto; white-space:nowrap;
+  }
   .mt-brand-name{ font-size:.95rem; }
   .mt-brand-sub{ font-size:.72rem; }
+  /* The raw output is the widest thing on the page: one labelled block per
+     detection beats a table that cannot fit in 390px. */
+  .mt-table-raw thead{ display:none; }
+  .mt-table-raw, .mt-table-raw tbody, .mt-table-raw tr, .mt-table-raw td{ display:block; width:auto; }
+  .mt-table-raw tr{ padding:.45rem 0; border-bottom:1px solid var(--mt-line-soft); }
+  .mt-table-raw tr:last-child{ border-bottom:0; }
+  .mt-table-raw td{
+    display:flex; gap:.6rem; align-items:baseline; justify-content:space-between;
+    text-align:start !important; border:0; padding:.15rem 0;
+  }
+  .mt-table-raw td::before{
+    content:attr(data-label); flex:0 0 auto; color:var(--mt-ink-3);
+    font-size:.66rem; letter-spacing:.06em; text-transform:uppercase;
+  }
+  .mt-table-raw td.mt-box{ white-space:normal; overflow-wrap:anywhere; text-align:end !important; }
 }
 """
 
@@ -547,7 +619,11 @@ def detections_table_html(payload: dict, lang: str) -> str:
         confidence = detection.get("confidence")
         confidence_text = f"{float(confidence) * 100:.0f}%" if confidence is not None else "—"
         name = escape(_friendly_name(str(detection.get("class_name") or ""), lang))
-        where = escape(logic.position_text(detection.get("bbox") or {}, width, height, lang))
+        where = escape(
+            logic.position_text(
+                detection.get("bbox") or {}, width, height, lang, short=True
+            )
+        )
         body.append(
             "<tr>"
             f"<td><span class='mt-type'><span class='mt-dot'></span>{name}</span></td>"
@@ -556,7 +632,7 @@ def detections_table_html(payload: dict, lang: str) -> str:
             "</tr>"
         )
     return (
-        f"<table class='mt-table' dir='{_direction(lang)}'><thead>{head}</thead>"
+        f"<table class='mt-table mt-table-detect' dir='{_direction(lang)}'><thead>{head}</thead>"
         f"<tbody>{''.join(body)}</tbody></table>"
     )
 
@@ -566,10 +642,13 @@ def raw_detections_table_html(payload: dict, lang: str) -> str:
     rows = payload.get("detections") or []
     if not rows:
         return ""
+    label_type = escape(t("report.table.type", lang), quote=True)
+    label_conf = escape(t("report.table.confidence", lang), quote=True)
+    label_box = escape(t("report.table.box", lang), quote=True)
     head = (
-        f"<tr><th>{escape(t('report.table.type', lang))}</th>"
-        f"<th style='text-align:end'>{escape(t('report.table.confidence', lang))}</th>"
-        f"<th style='text-align:end'>{escape(t('report.table.box', lang))}</th></tr>"
+        f"<tr><th>{label_type}</th>"
+        f"<th style='text-align:end'>{label_conf}</th>"
+        f"<th style='text-align:end'>{label_box}</th></tr>"
     )
     body = []
     for detection in rows:
@@ -582,13 +661,14 @@ def raw_detections_table_html(payload: dict, lang: str) -> str:
         name = escape(str(detection.get("class_name") or "—"))
         body.append(
             "<tr>"
-            f"<td><span class='mt-type'><span class='mt-dot'></span><code>{name}</code></span></td>"
-            f"<td class='mt-num'>{escape(confidence_text)}</td>"
-            f"<td class='mt-box'>{escape(box_text)}</td>"
+            f"<td data-label='{label_type}'>"
+            f"<span class='mt-type'><span class='mt-dot'></span><code>{name}</code></span></td>"
+            f"<td class='mt-num' data-label='{label_conf}'>{escape(confidence_text)}</td>"
+            f"<td class='mt-box' data-label='{label_box}'>{escape(box_text)}</td>"
             "</tr>"
         )
     return (
-        f"<table class='mt-table' dir='{_direction(lang)}'><thead>{head}</thead>"
+        f"<table class='mt-table mt-table-raw' dir='{_direction(lang)}'><thead>{head}</thead>"
         f"<tbody>{''.join(body)}</tbody></table>"
     )
 
@@ -1042,7 +1122,8 @@ def page_specialists(lang: str) -> None:
         return
 
     hero("spec.title", "spec.eyebrow", "spec.lede", lang)
-    st.caption(t("spec.demo_note", lang))
+    with st.container(key="demo-note"):
+        st.caption(t("spec.demo_note", lang))
 
     reports, error = load_reports()
 
