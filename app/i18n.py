@@ -116,7 +116,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "The pin stays where you tapped. Tap again to move it.",
         "ar": "الدبوس بيفضل مكان ما دوست. دوس تاني لو عايز تغيّره.",
     },
-    "geo.button": {"en": "Use my location", "ar": "استخدم مكاني"},
+    "geo.button": {"en": "Use my location", "ar": "استخدم موقعي"},
     "geo.hint": {
         "en": "The browser will ask for permission. You can also tap the map.",
         "ar": "المتصفح هيسألك على الإذن. وينفع كمان تدوس على الخريطة.",
