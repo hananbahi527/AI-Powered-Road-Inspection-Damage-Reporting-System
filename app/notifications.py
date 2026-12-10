@@ -92,6 +92,9 @@ def build_message(report: Mapping[str, Any], lang: str = DEFAULT_LANGUAGE) -> st
     lines.append(t("notify.msg_time", lang, time=logic.format_local_time(report.get("timestamp"))))
     if report.get("is_duplicate"):
         lines.append(t("notify.msg_duplicate", lang))
+    note = str(report.get("comment") or "").strip()
+    if note:
+        lines.append(t("notify.msg_comment", lang, comment=note))
     lines.append(t("notify.msg_link", lang, url=APP_URL + "/?page=specialists"))
     return "\n".join(lines)
 
@@ -325,4 +328,4 @@ def specialists_prepared(
             "subject": "",
             "body": "",
             "problem": str(exc)[:160],
-    }
+        }
