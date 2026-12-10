@@ -239,6 +239,15 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .mt-card-head h3{ margin:0; font-size:1rem; font-weight:600; color:var(--mt-ink); letter-spacing:-.01em; }
 .mt-card-head .mt-side{ font-size:.78rem; color:var(--mt-ink-3); }
 .mt-note{ font-size:.8rem !important; color:var(--mt-ink-3) !important; line-height:1.55 !important; margin:.35rem 0 0 !important; }
+/* This one caption sits on the page gradient instead of on a card, so it carries
+   its own soft dark backing and a lighter tone to stay readable over any band. */
+.st-key-demo-note [data-testid="stCaptionContainer"]{
+  display:inline-block; background:rgba(32,33,43,.78);
+  padding:.3rem .65rem !important; border-radius:6px;
+}
+.st-key-demo-note [data-testid="stCaptionContainer"] p{
+  color:var(--mt-ink-2) !important; font-size:.8rem !important;
+}
 
 /* --- stat cards --- */
 .st-key-stat-total, .st-key-stat-today, .st-key-stat-dupes, .st-key-stat-latest{
@@ -1109,7 +1118,8 @@ def page_specialists(lang: str) -> None:
         return
 
     hero("spec.title", "spec.eyebrow", "spec.lede", lang)
-    st.caption(t("spec.demo_note", lang))
+    with st.container(key="demo-note"):
+        st.caption(t("spec.demo_note", lang))
 
     reports, error = load_reports()
 
