@@ -799,7 +799,7 @@ def page_report(lang: str) -> None:
         _html(
             f"<p class='mt-note' dir='{_direction(lang)}'>{escape(t('report.pick_hint', lang))}</p>"
         )
-        picked = _pick_map()
+        picked = _pick_map(lang)
         if picked is not None:
             st.session_state["picked_point"] = picked
             st.session_state["input_lat"] = f"{picked[0]:.5f}"
@@ -909,7 +909,7 @@ def _show_saved(saved: dict, lang: str) -> None:
             st.rerun()
 
 
-def _pick_map() -> tuple[float, float] | None:
+def _pick_map(lang: str = "en") -> tuple[float, float] | None:
     """A map the citizen can tap to set the location. None if the picker is unavailable.
 
     Returns the clicked point only when it is a new click, so a value typed by
@@ -922,8 +922,15 @@ def _pick_map() -> tuple[float, float] | None:
     picked = st.session_state.get("picked_point")
     start = picked if picked else PICK_MAP_CENTER
     pick_map = folium.Map(
-        location=[start[0], start[1]], zoom_start=PICK_MAP_ZOOM, control_scale=True
+        location=[start[0], start[1]],
+        zoom_start=PICK_MAP_ZOOM,
+        control_scale=True,
+        tiles=logic.IMAGERY_TILES,
+        attr=logic.IMAGERY_ATTRIBUTION,
+        name=t("map.layer.imagery", lang),
     )
+    folium.TileLayer(logic.STREET_TILES, name=t("map.layer.street", lang)).add_to(pick_map)
+    folium.LayerControl(collapsed=True).add_to(pick_map)
     if picked:
         folium.Marker(
             location=[picked[0], picked[1]],
