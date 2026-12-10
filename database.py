@@ -73,9 +73,12 @@ CREATE TABLE IF NOT EXISTS reports (
     latitude REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
     longitude REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
     timestamp TEXT NOT NULL,
-    is_duplicate INTEGER NOT NULL CHECK (is_duplicate IN (0, 1))
+    is_duplicate INTEGER NOT NULL CHECK (is_duplicate IN (0, 1)),
+    comment TEXT
 )
 """
+
+_COMMENT_LIMIT = 500
 
 
 def _connect(db_path: str | os.PathLike[str] | None = None) -> sqlite3.Connection:
@@ -90,6 +93,9 @@ def init_db(db_path: str | os.PathLike[str] | None = None) -> None:
     """Create the reports table if needed; safe to call whenever the app starts."""
     with closing(_connect(db_path)) as connection, connection:
         connection.execute(_SCHEMA)
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(reports)")}
+        if "comment" not in columns:  # databases created before the note existed
+            connection.execute("ALTER TABLE reports ADD COLUMN comment TEXT")
 
 
 def _coordinate(report: Mapping[str, Any], field: str, low: float, high: float) -> float:
@@ -109,6 +115,20 @@ def _coordinate(report: Mapping[str, Any], field: str, low: float, high: float) 
     if not math.isfinite(number) or not low <= number <= high:
         raise ReportValidationError(f"{field} must be between {low:g} and {high:g}.")
     return number
+
+
+def _comment(value: Any) -> str | None:
+    """The citizen's optional note: trimmed text, or None when empty."""
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise ReportValidationError("comment must be text.")
+    text = value.strip()
+    if not text:
+        return None
+    if len(text) > _COMMENT_LIMIT:
+        raise ReportValidationError(f"comment must be at most {_COMMENT_LIMIT} characters.")
+    return text
 
 
 def _timestamp(value: Any) -> str:
@@ -170,17 +190,20 @@ def create_report(
     if not isinstance(is_duplicate, bool):
         raise ReportValidationError("is_duplicate must be True or False.")
 
+    comment = _comment(report_data.get("comment"))
+
     values = (
         report_id.strip(), image_path.strip(), detections_json, latitude, longitude,
-        timestamp, int(is_duplicate),
+        timestamp, int(is_duplicate), comment,
     )
     init_db(db_path)
     try:
         with closing(_connect(db_path)) as connection, connection:
             connection.execute(
                 """INSERT INTO reports
-                   (report_id, image_path, detections, latitude, longitude, timestamp, is_duplicate)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                   (report_id, image_path, detections, latitude, longitude, timestamp,
+                    is_duplicate, comment)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 values,
             )
     except sqlite3.IntegrityError as exc:
@@ -192,7 +215,7 @@ def create_report(
         "report_id": values[0], "image_path": values[1],
         "detections": json.loads(values[2]), "latitude": values[3],
         "longitude": values[4], "timestamp": values[5],
-        "is_duplicate": bool(values[6]),
+        "is_duplicate": bool(values[6]), "comment": values[7],
     }
 
 
@@ -201,8 +224,8 @@ def get_all_reports(db_path: str | os.PathLike[str] | None = None) -> list[dict[
     init_db(db_path)
     with closing(_connect(db_path)) as connection:
         rows = connection.execute(
-            "SELECT report_id, image_path, detections, latitude, longitude, timestamp, is_duplicate "
-            "FROM reports ORDER BY timestamp DESC, report_id"
+            "SELECT report_id, image_path, detections, latitude, longitude, timestamp, "
+            "is_duplicate, comment FROM reports ORDER BY timestamp DESC, report_id"
         ).fetchall()
     return [_report_dict(row) for row in rows]
 
@@ -216,8 +239,8 @@ def get_report(
     init_db(db_path)
     with closing(_connect(db_path)) as connection:
         row = connection.execute(
-            "SELECT report_id, image_path, detections, latitude, longitude, timestamp, is_duplicate "
-            "FROM reports WHERE report_id = ?",
+            "SELECT report_id, image_path, detections, latitude, longitude, timestamp, "
+            "is_duplicate, comment FROM reports WHERE report_id = ?",
             (report_id,),
         ).fetchone()
     return _report_dict(row) if row is not None else None
