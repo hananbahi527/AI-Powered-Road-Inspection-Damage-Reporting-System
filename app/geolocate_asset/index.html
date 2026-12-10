@@ -1,1 +1,99 @@
-x
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; }
+  .row { display: flex; align-items: center; }
+  body[dir="rtl"] .row { flex-direction: row-reverse; }
+  button {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 14px; border-radius: 999px; cursor: pointer;
+    border: 1px solid #c9483a; background: #ffffff; color: #b03a2b;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 0.92rem;
+  }
+  button:hover { background: #fdf1ef; }
+  button:disabled { opacity: 0.65; cursor: progress; }
+  .pin { font-size: 0.95rem; line-height: 1; }
+</style>
+</head>
+<body>
+<div class="row">
+  <button id="use" type="button"><span class="pin" aria-hidden="true">&#128205;</span><span id="label">Use my location</span></button>
+</div>
+<script>
+(function () {
+  "use strict";
+  var button = document.getElementById("use");
+  var label = document.getElementById("label");
+  var args = {};
+
+  function post(type, payload) {
+    var message = { isStreamlitMessage: true, type: type };
+    if (payload) { Object.keys(payload).forEach(function (key) { message[key] = payload[key]; }); }
+    window.parent.postMessage(message, "*");
+  }
+
+  function height() {
+    return Math.ceil(document.body.getBoundingClientRect().height) + 2;
+  }
+
+  function idle() {
+    button.disabled = false;
+    label.textContent = args.label || "Use my location";
+  }
+
+  function send(value) {
+    post("streamlit:setComponentValue", { value: value, dataType: "json" });
+  }
+
+  function fail(code) {
+    idle();
+    send({ error: code });
+  }
+
+  function locate() {
+    if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") {
+      fail("unsupported");
+      return;
+    }
+    button.disabled = true;
+    label.textContent = args.waiting || args.label || "Use my location";
+    post("streamlit:setFrameHeight", { height: height() });
+    try {
+      navigator.geolocation.getCurrentPosition(function (position) {
+        var coords = (position && position.coords) || {};
+        idle();
+        send({
+          lat: coords.latitude,
+          lon: coords.longitude,
+          accuracy: typeof coords.accuracy === "number" ? coords.accuracy : null
+        });
+      }, function (error) {
+        var code = error && error.code;
+        if (code === 1) { fail("denied"); }
+        else if (code === 3) { fail("timeout"); }
+        else { fail("unavailable"); }
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    } catch (error) {
+      fail("unavailable");
+    }
+  }
+
+  button.addEventListener("click", locate);
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.type !== "streamlit:render") { return; }
+    args = data.args || {};
+    document.body.setAttribute("dir", args.lang === "ar" ? "rtl" : "ltr");
+    idle();
+    post("streamlit:setFrameHeight", { height: height() });
+  });
+
+  post("streamlit:componentReady", { apiVersion: 1 });
+  post("streamlit:setFrameHeight", { height: height() });
+})();
+</script>
+</body>
+</html>
