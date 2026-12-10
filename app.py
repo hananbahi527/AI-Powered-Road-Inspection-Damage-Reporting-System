@@ -51,7 +51,13 @@ import config
 from app.detection import DetectionError, detect_road_damage
 from app.detection.detector import ImageInputError, ModelLoadError, ModelWeightsError
 from app.i18n import DEFAULT_LANGUAGE, LANGUAGES, is_rtl, t
-from app.notifications import FAILED, NOT_CONFIGURED, SENT, notify_new_report
+from app.notifications import (
+    FAILED,
+    NOT_CONFIGURED,
+    SENT,
+    notify_new_report,
+    specialists_prepared,
+)
 from app.reporting import logic
 
 # Where the pick map opens before anything is chosen, and how close it starts.
@@ -61,6 +67,19 @@ PICK_MAP_ZOOM = 12
 # Access code for the Specialists page. Change the default here, or set
 # MATAB_SPECIALISTS_CODE in the environment, to give the team a different code.
 SPECIALISTS_CODE = os.environ.get("MATAB_SPECIALISTS_CODE", "matab2026")
+
+
+def _access_code() -> str:
+    """The team's code: Secrets first, then the environment, then the demo fallback.
+
+    A missing secrets file must never lock the team out during the demo, so every
+    lookup failure falls back to the value above.
+    """
+    try:
+        secret = st.secrets.get("MATAB_SPECIALISTS_CODE")
+    except Exception:
+        secret = None
+    return str(secret or SPECIALISTS_CODE)
 
 try:  # issue #5 storage module; kept optional so the page still runs without it
     import database
@@ -573,6 +592,30 @@ def save_report(
     return database.create_report(report_data)
 
 
+def specialists_notice(notice: dict | None, lang: str) -> None:
+    """Who the specialist notice is for and what it says. Prepared, never sent."""
+    if not notice:
+        return
+    count = int(notice.get("count") or 0)
+    with st.container(key="notice-card"):
+        _html(_card_head(t("notify.spec.card_title", lang)))
+        if count == 1:
+            st.markdown(t("notify.spec.title_one", lang))
+        elif count > 1:
+            st.markdown(t("notify.spec.title", lang, count=count))
+        else:
+            st.caption(t("notify.spec.none", lang))
+        if count:
+            st.caption(t("notify.spec.recipients", lang, names=", ".join(notice.get("recipients") or [])))
+        mode_key = "notify.spec.smtp" if notice.get("mode") == "smtp" else "notify.spec.simulation"
+        st.caption(t(mode_key, lang))
+        if notice.get("subject") or notice.get("body"):
+            with st.expander(t("notify.spec.body", lang)):
+                if notice.get("subject"):
+                    st.caption(t("notify.spec.subject", lang, subject=notice["subject"]))
+                st.code(notice.get("body") or "", language=None)
+
+
 def notification_lines(results: list[dict], lang: str) -> None:
     """Quiet per-channel status; a failure is a note, never an error page."""
     sent = [item for item in results if item["status"] == SENT]
@@ -801,6 +844,7 @@ def page_report(lang: str) -> None:
                 "report": report,
                 "matches": matches,
                 "notifications": results,
+                "specialists": specialists_prepared(report, config.settings(), lang),
             }
             st.rerun()
 
@@ -850,6 +894,7 @@ def _show_saved(saved: dict, lang: str) -> None:
             st.caption(t("report.no_duplicate", lang))
 
         notification_lines(saved.get("notifications") or [], lang)
+        specialists_notice(saved.get("specialists"), lang)
 
         st.caption(t("report.on_map", lang))
         if st.button(t("report.new", lang)):
@@ -920,7 +965,7 @@ def _specialists_gate(lang: str) -> bool:
                 t("spec.gate_button", lang), type="primary"
             )
     if submitted:
-        if code.strip() == SPECIALISTS_CODE:
+        if code.strip() == _access_code():
             st.session_state["specialists_unlocked"] = True
             st.rerun()
         else:
@@ -1013,6 +1058,14 @@ def page_specialists(lang: str) -> None:
                         ),
                     },
                 )
+
+    if reports:
+        latest_report = max(reports, key=lambda item: item.get("timestamp") or "")
+        with st.container(key="notice-card"):
+            _html(_card_head(t("spec.notice_title", lang)))
+            specialists_notice(
+                specialists_prepared(latest_report, config.settings(), lang), lang
+            )
 
     with st.expander(t("spec.channels_expander", lang)):
         states = config.channel_states(config.settings())
