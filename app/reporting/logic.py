@@ -66,6 +66,25 @@ IMAGERY_ATTRIBUTION = (
     "and the GIS User Community"
 )
 STREET_TILES = "OpenStreetMap"
+# The tile attribution is required and stays exactly as the provider wrote it,
+# only quieter: smaller type, muted sand, tight leading, dark backing.
+ATTRIBUTION_CSS = """
+<style>
+.leaflet-control-attribution{
+  font:9px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif !important;
+  color:#BFAB8A !important; background:rgba(32,33,43,.82) !important;
+  padding:1px 6px !important; border-radius:4px 0 0 0; letter-spacing:.01em;
+}
+.leaflet-control-attribution a{ color:#E2C499 !important; text-decoration:none; }
+.leaflet-control-attribution a:hover{ text-decoration:underline; }
+</style>
+"""
+
+
+def quiet_attribution(damage_map: "folium.Map") -> "folium.Map":
+    """Style the map's attribution strip down without touching its text."""
+    damage_map.get_root().html.add_child(folium.Element(ATTRIBUTION_CSS))
+    return damage_map
 # Below this many degrees of spread the reports sit on the same spot, so the
 # map keeps the street-level view instead of fitting to bounds.
 CLUSTER_SPREAD_DEGREES = 0.005
@@ -547,7 +566,7 @@ def build_damage_map(
         damage_map.fit_bounds(
             [[min(latitudes), min(longitudes)], [max(latitudes), max(longitudes)]]
         )
-    return damage_map
+    return quiet_attribution(damage_map)
 
 
 def map_html(
