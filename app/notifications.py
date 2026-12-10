@@ -14,6 +14,7 @@ demo in English sends English notifications.
 
 from __future__ import annotations
 
+import os
 import smtplib
 import urllib.parse
 import urllib.request
@@ -35,6 +36,38 @@ def _labels(report: Mapping[str, Any], lang: str) -> str:
     return ", ".join(labels) if labels else t("common.unknown_damage", lang)
 
 
+APP_URL = os.environ.get("MATAB_APP_URL", "https://matabb.streamlit.app").rstrip("/")
+
+
+def _types_with_confidence(report: Mapping[str, Any], lang: str) -> str:
+    """Damage types with the best confidence for each, e.g. "Potholes 94%, Cracks 81%"."""
+    best: dict[str, float | None] = {}
+    for detection in logic.parse_detections(report.get("detections")):
+        name = detection.get("class_name") or detection.get("class")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        family = logic.damage_family(name) or name.strip()
+        confidence = detection.get("confidence")
+        value = None
+        if not isinstance(confidence, bool) and confidence is not None:
+            try:
+                value = float(confidence)
+            except (TypeError, ValueError):
+                value = None
+            if value is not None and value > 1:
+                value = value / 100
+        if family not in best or (value or 0) > (best[family] or 0):
+            best[family] = value
+    if not best:
+        return t("common.unknown_damage", lang)
+    parts = []
+    for family in sorted(best):
+        value = best[family]
+        label = t("type." + family, lang) if family in logic.DAMAGE_FAMILIES else family
+        parts.append(f"{label} {value * 100:.0f}%" if value is not None else label)
+    return "، ".join(parts) if lang == "ar" else ", ".join(parts)
+
+
 def _maps_link(latitude: float, longitude: float) -> str:
     return f"https://www.google.com/maps?q={latitude:.6f},{longitude:.6f}"
 
@@ -51,7 +84,7 @@ def build_message(report: Mapping[str, Any], lang: str = DEFAULT_LANGUAGE) -> st
         link = ""
     lines = [
         t("notify.msg_title", lang, id=report.get("report_id")),
-        t("notify.msg_type", lang, labels=_labels(report, lang)),
+        t("notify.msg_types", lang, items=_types_with_confidence(report, lang)),
         t("notify.msg_location", lang, location=location),
     ]
     if link:
@@ -59,6 +92,7 @@ def build_message(report: Mapping[str, Any], lang: str = DEFAULT_LANGUAGE) -> st
     lines.append(t("notify.msg_time", lang, time=logic.format_local_time(report.get("timestamp"))))
     if report.get("is_duplicate"):
         lines.append(t("notify.msg_duplicate", lang))
+    lines.append(t("notify.msg_link", lang, url=APP_URL + "/?page=specialists"))
     return "\n".join(lines)
 
 
@@ -251,3 +285,44 @@ def notify_new_report(
                 t("notify.unexpected", lang, problem=str(exc)[:160]),
             ),
         ]
+
+
+def specialists_prepared(
+    report: Mapping[str, Any],
+    current: Mapping[str, Any] | None = None,
+    lang: str = DEFAULT_LANGUAGE,
+) -> dict[str, Any]:
+    """Who the specialist notice is for and exactly what it says. Never raises.
+
+    Nothing is sent from here: the demo runs without a mail server, so the UI shows
+    the notice as prepared, never as sent.
+    """
+    try:
+        current = current or config.settings()
+        email = current.get("email") or {}
+        ready = bool(
+            email.get("smtp_host") and email.get("username") and email.get("password")
+        )
+        people = [p for p in (current.get("specialists") or []) if isinstance(p, Mapping)]
+        recipients = []
+        for person in people:
+            address = str(person.get("email") or "").strip()
+            name = str(person.get("name") or "").strip()
+            if address:
+                recipients.append(name + " <" + address + ">" if name else address)
+        return {
+            "mode": "smtp" if ready else "simulation",
+            "count": len(recipients),
+            "recipients": recipients,
+            "subject": t("notify.msg_title", lang, id=report.get("report_id")),
+            "body": build_message(report, lang),
+        }
+    except Exception as exc:  # the notice is a convenience, never a failure
+        return {
+            "mode": "simulation",
+            "count": 0,
+            "recipients": [],
+            "subject": "",
+            "body": "",
+            "problem": str(exc)[:160],
+    }
