@@ -112,6 +112,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "Type the latitude and longitude yourself. A photo alone does not say where it was taken.",
         "ar": "اكتب خط العرض وخط الطول بإيدك. الصورة لوحدها مش بتقول المكان.",
     },
+    "report.pick_hint": {
+        "en": "Or tap the spot on the map and the two numbers fill in by themselves.",
+        "ar": "أو دوس على المكان على الخريطة والرقمين هيتكتبوا لوحدهم.",
+    },
     "report.lat_label": {"en": "Latitude", "ar": "خط العرض (latitude)"},
     "report.lon_label": {"en": "Longitude", "ar": "خط الطول (longitude)"},
     "report.location_example": {
