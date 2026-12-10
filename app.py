@@ -983,6 +983,7 @@ def _pick_map(lang: str = "en") -> tuple[float, float] | None:
             location=[picked[0], picked[1]],
             icon=folium.Icon(color="red", icon="info-sign"),
         ).add_to(pick_map)
+    logic.quiet_attribution(pick_map)
     state = st_folium(
         pick_map,
         height=340,
