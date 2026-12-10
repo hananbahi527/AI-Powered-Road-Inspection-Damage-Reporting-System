@@ -929,7 +929,9 @@ def _pick_map(lang: str = "en") -> tuple[float, float] | None:
         attr=logic.IMAGERY_ATTRIBUTION,
         name=t("map.layer.imagery", lang),
     )
-    folium.TileLayer(logic.STREET_TILES, name=t("map.layer.street", lang)).add_to(pick_map)
+    folium.TileLayer(
+        logic.STREET_TILES, name=t("map.layer.street", lang), show=False
+    ).add_to(pick_map)
     folium.LayerControl(collapsed=True).add_to(pick_map)
     if picked:
         folium.Marker(
