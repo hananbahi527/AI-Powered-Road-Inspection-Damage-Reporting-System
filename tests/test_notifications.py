@@ -140,7 +140,8 @@ def test_a_broken_settings_dict_still_returns_results():
 def test_message_names_the_report_and_the_location_in_english():
     text = notifications.build_message(make_report(), "en")
     assert "abc-123" in text
-    assert "D40-Pothole" in text
+    assert "Potholes" in text
+    assert "91%" in text
     assert "30.04440, 31.23570" in text
     assert "https://www.google.com/maps?q=30.044400,31.235700" in text
     assert "New Matab report" in text
@@ -149,7 +150,8 @@ def test_message_names_the_report_and_the_location_in_english():
 def test_message_is_written_in_arabic_when_asked():
     text = notifications.build_message(make_report(), "ar")
     assert "بلاغ جديد على مطب" in text
-    assert "نوع الضرر" in text
+    assert "أنواع الضرر" in text
+    assert "حفر" in text
 
 
 @pytest.mark.parametrize("lang,needle", [("en", "human review"), ("ar", "مراجعة")])
