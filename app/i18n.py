@@ -51,8 +51,8 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "hero.step2.title": {"en": "Mark the spot", "ar": "حدّد المكان"},
     "hero.step2.body": {
-        "en": "Type the latitude and longitude of the damage.",
-        "ar": "اكتب خط العرض وخط الطول بتاع المكان.",
+        "en": "Tap the damage on the map. No coordinates to type.",
+        "ar": "دوس على مكان الضرر على الخريطة. مفيش أرقام هتكتبها.",
     },
     "hero.step3.title": {"en": "Send it", "ar": "ابعت البلاغ"},
     "hero.step3.body": {
@@ -62,7 +62,7 @@ STRINGS: dict[str, dict[str, str]] = {
     # --- citizen page ---------------------------------------------------
     "report.title": {"en": "Report road damage", "ar": "بلّغ عن ضرر في الطريق"},
     "report.subtitle": {
-        "en": "Upload a photo of the road, type the location, and send it. No account, no sign-in.",
+        "en": "Upload a photo of the road, tap the spot on the map, and send it. No account, no sign-in.",
         "ar": "بلّغ عن ضرر في الطريق بصورة. مفيش تسجيل ولا حساب — صوّر، حدّد المكان، وابعت.",
     },
     "report.storage_warning": {
