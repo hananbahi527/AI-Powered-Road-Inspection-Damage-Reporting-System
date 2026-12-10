@@ -15,7 +15,10 @@ def test_defaults_are_dashboard_only(monkeypatch):
         monkeypatch.delenv(f"MATAB_CHANNEL_{name.upper()}", raising=False)
     current = config.settings()
     assert current["channels"] == {"dashboard": True, "telegram": False, "email": False}
-    assert current["specialists"] == []
+    assert [person["email"] for person in current["specialists"]] == [
+        "specialist.one@example.com",
+        "specialist.two@example.com",
+    ]
     assert current["telegram"]["bot_token"] == ""
     assert current["email"]["password"] == ""
 
@@ -70,6 +73,8 @@ def test_email_ready_needs_a_specialist_address(monkeypatch):
     monkeypatch.setenv("MATAB_CHANNEL_EMAIL", "1")
     monkeypatch.setenv("MATAB_SMTP_USER", "matab@example.com")
     monkeypatch.setenv("MATAB_SMTP_PASSWORD", "app-password")
+    # The repo ships placeholder contacts, so clear them to exercise this path.
+    monkeypatch.setattr(config, "SPECIALISTS", [])
     state = states_by_channel()["email"]
     assert state["ready"] is False
     assert state["problem_key"] == "channel.problem.missing_recipient"
