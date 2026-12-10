@@ -45,12 +45,18 @@ from pathlib import Path
 
 import streamlit as st
 
+import folium
+
 import config
 from app.detection import DetectionError, detect_road_damage
 from app.detection.detector import ImageInputError, ModelLoadError, ModelWeightsError
 from app.i18n import DEFAULT_LANGUAGE, LANGUAGES, is_rtl, t
 from app.notifications import FAILED, NOT_CONFIGURED, SENT, notify_new_report
 from app.reporting import logic
+
+# Where the pick map opens before anything is chosen, and how close it starts.
+PICK_MAP_CENTER = (30.0444, 31.2357)
+PICK_MAP_ZOOM = 12
 
 try:  # issue #5 storage module; kept optional so the page still runs without it
     import database
@@ -715,6 +721,15 @@ def page_report(lang: str) -> None:
         _html(
             f"<p class='mt-note' dir='{_direction(lang)}'>{escape(t('report.location_howto', lang))}</p>"
         )
+        _html(
+            f"<p class='mt-note' dir='{_direction(lang)}'>{escape(t('report.pick_hint', lang))}</p>"
+        )
+        picked = _pick_map()
+        if picked is not None:
+            st.session_state["picked_point"] = picked
+            st.session_state["input_lat"] = f"{picked[0]:.5f}"
+            st.session_state["input_lon"] = f"{picked[1]:.5f}"
+
         # A form, so a typed coordinate is submitted with the click without the
         # person having to press Enter in each field first.
         with st.form("report_form", border=False, clear_on_submit=False):
@@ -812,9 +827,42 @@ def _show_saved(saved: dict, lang: str) -> None:
         st.caption(t("report.on_map", lang))
         if st.button(t("report.new", lang)):
             st.session_state["upload_round"] = st.session_state.get("upload_round", 0) + 1
-            for key in ("detection", "saved", "input_lat", "input_lon"):
+            for key in ("detection", "saved", "input_lat", "input_lon", "picked_point"):
                 st.session_state.pop(key, None)
             st.rerun()
+
+
+def _pick_map() -> tuple[float, float] | None:
+    """A map the citizen can tap to set the location. None if the picker is unavailable.
+
+    Returns the clicked point only when it is a new click, so a value typed by
+    hand is never overwritten by the previous click on a later rerun.
+    """
+    try:
+        from streamlit_folium import st_folium
+    except Exception:
+        return None
+    picked = st.session_state.get("picked_point")
+    start = picked if picked else PICK_MAP_CENTER
+    pick_map = folium.Map(
+        location=[start[0], start[1]], zoom_start=PICK_MAP_ZOOM, control_scale=True
+    )
+    if picked:
+        folium.Marker(
+            location=[picked[0], picked[1]],
+            icon=folium.Icon(color="red", icon="info-sign"),
+        ).add_to(pick_map)
+    state = st_folium(
+        pick_map, height=300, key="pick_map", returned_objects=["last_clicked"]
+    )
+    clicked = (state or {}).get("last_clicked") if isinstance(state, dict) else None
+    if not isinstance(clicked, dict):
+        return None
+    latitude, longitude = clicked.get("lat"), clicked.get("lng")
+    if latitude is None or longitude is None:
+        return None
+    point = (float(latitude), float(longitude))
+    return None if point == picked else point
 
 
 # --- Page 2: the specialists' map ---------------------------------------
