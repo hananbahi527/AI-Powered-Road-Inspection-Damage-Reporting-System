@@ -131,7 +131,8 @@ def _get_model(model_path: Path) -> Any:
         from ultralytics import YOLO
     except ImportError as exc:
         raise ModelLoadError(
-            "Ultralytics is not installed. Install the project requirements first."
+            f"Ultralytics could not be imported: {exc}. "
+            "Install the project requirements and the system libraries they need."
         ) from exc
     try:
         return YOLO(str(model_path))
