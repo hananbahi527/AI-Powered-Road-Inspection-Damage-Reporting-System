@@ -154,6 +154,17 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "report.new": {"en": "New report", "ar": "بلاغ جديد"},
     # --- specialists page -----------------------------------------------
+    "spec.gate_title": {"en": "Access code needed", "ar": "محتاج كود الدخول"},
+    "spec.gate_hint": {
+        "en": "This page is for the road-maintenance team. Enter the access code to see the reports.",
+        "ar": "الصفحة دي لفريق صيانة الطرق. اكتب كود الدخول عشان تشوف البلاغات.",
+    },
+    "spec.gate_label": {"en": "Access code", "ar": "كود الدخول"},
+    "spec.gate_button": {"en": "Open the map", "ar": "افتح الخريطة"},
+    "spec.gate_wrong": {
+        "en": "That code is not right. Try again.",
+        "ar": "الكود مش صح. جرّب تاني.",
+    },
     "spec.title": {"en": "Specialists", "ar": "لوحة المختصين"},
     "spec.load_error": {
         "en": "We could not read the saved reports: {problem}",
