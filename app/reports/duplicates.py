@@ -214,7 +214,8 @@ def find_possible_duplicates(
     By default both reports must have at least one matching known damage class.
     Missing/unknown classes do not count as a match. Set
     ``require_same_damage_type=False`` to use proximity alone; the result reason
-    will state that no category match was required.
+    will state that no category match was required. A stored record with the
+    same valid ID as the incoming report is excluded from the results.
     """
     threshold = _validate_threshold(threshold_meters)
     new_report = adapt_detector_report(new_report)
@@ -234,6 +235,9 @@ def find_possible_duplicates(
 
         existing_id = existing.get(REPORT_ID_FIELD)
         if not _valid_report_id(existing_id):
+            continue
+        new_id = new_report.get(REPORT_ID_FIELD)
+        if _valid_report_id(new_id) and existing_id == new_id:
             continue
 
         distance = haversine_distance_meters(
