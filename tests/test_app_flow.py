@@ -85,19 +85,16 @@ def test_full_report_flow(monkeypatch, tmp_path):
     assert Path(detection["annotated"]).is_file()
     assert any("We found" in item.value for item in app.markdown)
 
-    # 2. bad coordinates are refused with a message and nothing is written
-    app.text_input(key="input_lat").set_value("abc")
-    app.text_input(key="input_lon").set_value("500")
-    app.run()
+    # 2. sending without tapping the map is refused and nothing is written
     button(app, "Report").click()
     app.run()
-    assert app.error, "invalid coordinates must show an error"
-    assert any("must be a number" in item.value for item in app.error)
+    assert app.error, "a report without a picked location must show an error"
+    assert any("needs a location" in item.value for item in app.error)
     assert database.get_all_reports() == []
 
-    # 3. valid coordinates save the report
-    app.text_input(key="input_lat").set_value("30.0444")
-    app.text_input(key="input_lon").set_value("31.2357")
+    # 3. a tapped location and an optional note save the report
+    app.session_state["picked_point"] = (30.0444, 31.2357)
+    app.text_area(key="input_comment").set_value("Deep pothole in the right lane")
     app.run()
     button(app, "Report").click()
     app.run()
@@ -109,6 +106,7 @@ def test_full_report_flow(monkeypatch, tmp_path):
     assert first["latitude"] == pytest.approx(30.0444)
     assert first["longitude"] == pytest.approx(31.2357)
     assert first["is_duplicate"] is False
+    assert first["comment"] == "Deep pothole in the right lane"
     assert first["detections"], "detections must survive the JSON round trip"
     assert Path(first["image_path"]).is_file(), "the uploaded photo must be kept"
     assert app.session_state["saved"]["report"]["report_id"] == first["report_id"]
@@ -119,8 +117,7 @@ def test_full_report_flow(monkeypatch, tmp_path):
     app.run()
     app.file_uploader[0].set_value(("road2.jpg", photo, "image/jpeg"))
     app.run()
-    app.text_input(key="input_lat").set_value("30.0444")
-    app.text_input(key="input_lon").set_value("31.2357")
+    app.session_state["picked_point"] = (30.0444, 31.2357)
     app.run()
     button(app, "Report").click()
     app.run()
@@ -130,6 +127,7 @@ def test_full_report_flow(monkeypatch, tmp_path):
     assert len(saved) == 2
     duplicate = [row for row in saved if row["is_duplicate"]]
     assert len(duplicate) == 1
+    assert duplicate[0]["comment"] is None, "an empty note must stay empty, not block the save"
     assert app.session_state["saved"]["matches"], "the duplicate warning must be shown"
     assert any("same damage type" in item.value for item in app.warning)
 
