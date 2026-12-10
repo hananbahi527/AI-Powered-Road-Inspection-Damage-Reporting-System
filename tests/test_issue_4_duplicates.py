@@ -6,6 +6,7 @@ from app.reports.duplicates import (
     DUPLICATE_DISTANCE_THRESHOLD_METERS,
     EARTH_RADIUS_METERS,
     _parse_float,
+    adapt_duplicate_match_for_dashboard,
     find_possible_duplicates,
     get_valid_coordinates,
     haversine_distance_meters,
@@ -56,7 +57,7 @@ def test_same_damage_category_nearby_is_flagged_with_reason_and_summary_only():
     before = dict(existing)
     matches = find_possible_duplicates(incoming, [existing])
     assert len(matches) == 1
-    assert matches[0]["id"] == "old"
+    assert matches[0]["report_id"] == "old"
     assert matches[0]["matched_damage_types"] == ["pothole"]
     assert matches[0]["reason"] == "nearby and matching damage category"
     assert "report" not in matches[0]
@@ -79,7 +80,7 @@ def test_missing_categories_are_not_silently_treated_as_a_match():
     proximity_only = find_possible_duplicates(
         incoming, [known, missing], require_same_damage_type=False
     )
-    assert [item["id"] for item in proximity_only] == ["missing", "known"]
+    assert [item["report_id"] for item in proximity_only] == ["missing", "known"]
     assert all("category matching was not required" in item["reason"] for item in proximity_only)
 
 
@@ -89,10 +90,12 @@ def test_zero_threshold_is_allowed_and_only_matches_identical_coordinates():
     nearby = report("nearby", 30.0000001, 31.0, "Pothole")
     assert find_possible_duplicates(incoming, [same, nearby], threshold_meters=0) == [
         {
-            "id": "same",
+            "report_id": "same",
             "distance_meters": 0.0,
             "matched_damage_types": ["pothole"],
             "reason": "nearby and matching damage category",
+            "timestamp": "2026-12-08T12:00:00+02:00",
+            "image_path": "samples/road.jpg",
         }
     ]
 
@@ -136,7 +139,7 @@ def test_multiple_matches_are_sorted_by_distance_then_input_order():
     closer = report("closer", 30.0001, 31.0, "Pothole")
     tie = report("tie", 30.0001, 31.0, "Pothole")
     results = find_possible_duplicates(incoming, [farther, closer, tie], threshold_meters=100)
-    assert [item["id"] for item in results] == ["closer", "tie", "farther"]
+    assert [item["report_id"] for item in results] == ["closer", "tie", "farther"]
     assert [item["distance_meters"] for item in results] == sorted(
         item["distance_meters"] for item in results
     )
@@ -151,6 +154,75 @@ def test_detector_field_name_is_supported_only_by_explicit_adapter():
     }
     existing = report("old", 30.00001, 31.0, "pothole")
     assert find_possible_duplicates(incoming, [existing])
+
+
+def test_database_shaped_reports_preserve_persisted_id_time_and_category_contract():
+    incoming = {
+        "report_id": "new-db-id",
+        "timestamp": "2026-12-10T14:30:00Z",
+        "image_path": "uploads/new.jpg",
+        "latitude": 30.0,
+        "longitude": 31.0,
+        "is_duplicate": False,
+        "detections": [
+            {"class_name": "D40-Pothole", "confidence": 0.91, "bbox": None},
+            {"class_name": "D00-LongitudinalCrack", "confidence": 0.78, "bbox": None},
+        ],
+    }
+    existing = {
+        "report_id": "stored-db-id",
+        "timestamp": "2026-12-09T11:00:00Z",
+        "image_path": "uploads/old.jpg",
+        "latitude": 30.00001,
+        "longitude": 31.0,
+        "detections": [
+            {"class_name": " D40-pothole ", "confidence": 0.8, "bbox": None},
+            {"class_name": "D20-AlligatorCrack", "confidence": 0.7, "bbox": None},
+        ],
+    }
+    match = find_possible_duplicates(incoming, [existing])[0]
+    assert match["report_id"] == "stored-db-id"
+    assert match["timestamp"] == "2026-12-09T11:00:00Z"
+    assert match["matched_damage_types"] == ["d40-pothole"]
+    assert set(match) == {
+        "report_id", "distance_meters", "matched_damage_types", "reason",
+        "timestamp", "image_path",
+    }
+
+    dashboard_match = adapt_duplicate_match_for_dashboard(match)
+    assert dashboard_match == {
+        "report_id": "stored-db-id",
+        "distance_meters": match["distance_meters"],
+        "shared_families": ["D40"],
+        "timestamp": "2026-12-09T11:00:00Z",
+        "image_path": "uploads/old.jpg",
+    }
+
+
+@pytest.mark.parametrize("report_id", [None, "", True, {"bad": "id"}])
+def test_existing_record_without_valid_persisted_id_is_not_returned(report_id):
+    incoming = report("new", 30.0, 31.0, "Pothole")
+    existing = report(report_id, 30.00001, 31.0, "Pothole")
+    assert find_possible_duplicates(incoming, [existing]) == []
+
+
+def test_missing_optional_timestamp_and_image_are_not_invented():
+    incoming = {
+        "report_id": "new",
+        "latitude": 30.0,
+        "longitude": 31.0,
+        "detections": [{"class_name": "D40-Pothole"}],
+    }
+    existing = {
+        "report_id": "stored",
+        "latitude": 30.00001,
+        "longitude": 31.0,
+        "detections": [{"class_name": "D40-Pothole"}],
+    }
+    match = find_possible_duplicates(incoming, [existing])[0]
+    assert match["report_id"] == "stored"
+    assert match["timestamp"] is None
+    assert match["image_path"] is None
 
 
 def test_no_matches_for_empty_or_invalid_report_sets():

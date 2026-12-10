@@ -154,6 +154,79 @@ def test_detector_class_name_uses_an_explicit_schema_adapter():
     assert "80.0%" in popup
 
 
+def test_database_shaped_report_preserves_id_timestamp_and_multiple_detections():
+    saved_report = {
+        "report_id": "db-RR-1042",
+        "timestamp": "2026-12-10T14:30:00+00:00",
+        "latitude": 30.0444,
+        "longitude": 31.2357,
+        "image_path": "reports/RR-1042.jpg",
+        "is_duplicate": False,
+        "detections": [
+            {"class_name": "D40-Pothole", "confidence": 0.91, "bbox": {"x1": 1, "y1": 2, "x2": 3, "y2": 4}},
+            {"class_name": "D00-LongitudinalCrack", "confidence": 0.78, "bbox": {"x1": 4, "y1": 5, "x2": 6, "y2": 7}},
+        ],
+    }
+    popup = marker_popup_html(
+        markers(build_damage_map([saved_report], enable_locate=False))[0]
+    )
+    assert "db-RR-1042" in popup
+    assert "2026-12-10T14:30:00+00:00" in popup
+    assert "D40-Pothole" in popup
+    assert "D00-LongitudinalCrack" in popup
+    assert "91.0%" in popup
+    assert "78.0%" in popup
+
+
+@pytest.mark.parametrize(
+    "report_id",
+    [None, "", True, {"unexpected": "id"}, 10**10000],
+    ids=["missing", "empty", "boolean", "object", "extremely-large-integer"],
+)
+def test_missing_or_invalid_application_id_is_not_replaced_with_a_generated_id(report_id):
+    saved_report = {
+        "report_id": report_id,
+        "timestamp": "2026-12-10T14:30:00Z",
+        "latitude": 30,
+        "longitude": 31,
+        "detections": [],
+    }
+    popup = marker_popup_html(
+        markers(build_damage_map([saved_report], enable_locate=False))[0]
+    )
+    assert "Report ID:</b> N/A" in popup
+    assert "#1" not in popup
+
+
+def test_missing_optional_application_metadata_has_safe_popup_fallbacks():
+    saved_report = {
+        "report_id": "RR-no-optional-fields",
+        "latitude": 30,
+        "longitude": 31,
+        "detections": [],
+    }
+    popup = marker_popup_html(
+        markers(build_damage_map([saved_report], enable_locate=False))[0]
+    )
+    assert "RR-no-optional-fields" in popup
+    assert "Created at:</b> N/A" in popup
+
+
+def test_application_timestamp_is_preserved_and_escaped_in_popup():
+    saved_report = {
+        "report_id": "RR-timestamp-check",
+        "timestamp": '<img src=x onerror="alert(1)">',
+        "latitude": 30,
+        "longitude": 31,
+        "detections": [],
+    }
+    popup = marker_popup_html(
+        markers(build_damage_map([saved_report], enable_locate=False))[0]
+    )
+    assert '<img src=x onerror="alert(1)">' not in popup
+    assert "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;" in popup
+
+
 def test_multiple_damage_types_have_stable_label_and_color_for_set_values():
     first = report(detections=[{"class": {"Pothole", "Crack"}, "confidence": 0.5}])
     second = report(detections=[{"class": {"Crack", "Pothole"}, "confidence": 0.5}])
