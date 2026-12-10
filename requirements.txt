@@ -1,5 +1,16 @@
+# Pinned build for Streamlit Community Cloud (see the torch note below).
 # Python 3.11+; CPU and CUDA-enabled PyTorch installs are supported by Ultralytics.
 ultralytics==8.3.40
+# Pin torch/torchvision: a fresh Streamlit Cloud build resolves torch 2.15, whose
+# torch.load defaults to weights_only=True, and that refuses to unpickle the
+# RDD2022 checkpoint ("The detection model is not loaded"). 2.5.x is the pair
+# ultralytics 8.3.40 was released against.
+torch<2.6
+torchvision<0.21
 Pillow==11.1.0
 pytest==8.3.4
+# Dashboard (issues #2-#6): Streamlit UI and the Folium map.
+# Streamlit Community Cloud needs Python 3.12 for streamlit 1.68.
+streamlit==1.68.0
 folium==0.20.0
+streamlit-folium==0.28.1
