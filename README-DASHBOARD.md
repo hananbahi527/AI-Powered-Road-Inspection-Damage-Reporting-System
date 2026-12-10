@@ -16,7 +16,7 @@
 | `config.py` | روت الريبو |
 | `database.py` | روت الريبو (نفس الملف اللي اتبعتلك، مش متعدل) |
 | `requirements.txt` | روت الريبو (بيستبدل الموجود: زوّدنا سطرين) |
-| `secrets.toml.example` | `.streamlit/secrets.toml.example` |
+| `secrets.toml.example` | روت الريبو — انسخه لـ `.streamlit/secrets.toml` واملاه |
 | `app/i18n.py` | جوه فولدر `app` (قاموس كل النصوص، إنجليزي وعربي) |
 | `app/notifications.py` | جوه فولدر `app` |
 | `app/reporting/__init__.py` | جوه فولدر `app/reporting` |
@@ -116,6 +116,8 @@ CHANNELS = {"dashboard": True, "telegram": False, "email": False}
 
 **التوكنات وكلمة سر الإيميل** مكانها `.streamlit/secrets.toml` (مش في `config.py`، ومش على جيتهاب). انسخ `secrets.toml.example` لـ `.streamlit/secrets.toml` واملأ اللي تحتاجه، أو حط نفس المحتوى في Streamlit Cloud → Settings → Secrets. الإيميل بيحتاج App Password من جوجل، مش كلمة سر الحساب.
 
+**كود صفحة المختصين:** المكان المدعوم هو Streamlit Cloud → Manage app → Settings → Secrets، بمفتاح `MATAB_SPECIALISTS_CODE`. لو المفتاح مش موجود، التطبيق بيرجع لكود الديمو المكتوب في `app.py`، فالصفحة مش هتقفل في وش الفريق.
+
 قواعد الأمان في الفلو:
 
 - البلاغ بيتحفظ الأول، وبعدها بيتبعت الإشعار.
@@ -181,7 +183,6 @@ CHANNELS = {"dashboard": True, "telegram": False, "email": False}
 | `app.py` | الـ CSS بتاع التصميم + دوال صغيرة بتبني الكروت والجداول + نفس منطق الصفحات |
 | `app/i18n.py` | مفاتيح جديدة (الهيرو، الخطوات، عناوين الكروت، أسماء أنواع الضرر) إنجليزي وعربي |
 | `app/reporting/logic.py` | `reports_today()` و`damage_type_breakdown()` — قراءة أرقام من البلاغات المحفوظة، مش تعديل على قواعد التكرار |
-| `.streamlit/config.toml` | ثيم Streamlit الأساسي (اللون، الخلفية، الخط) — لازم يتحط في `.streamlit/` في الريبو |
 | `tests/test_reporting_logic.py` | ٦ تستات جديدة للدالتين |
 
 **الاختبارات:** `python -m pytest -q` → ٩٧ بيعدّوا و٥ متخطيين (الخمسة دول `test_app_flow.py` ومحتاجين الموديل في `models/` وصورة في `/tmp`).
