@@ -52,13 +52,7 @@ from app.detection import DetectionError, detect_road_damage
 from app import geolocate
 from app.detection.detector import ImageInputError, ModelLoadError, ModelWeightsError
 from app.i18n import DEFAULT_LANGUAGE, LANGUAGES, is_rtl, t
-from app.notifications import (
-    FAILED,
-    NOT_CONFIGURED,
-    SENT,
-    notify_new_report,
-    specialists_prepared,
-)
+from app.notifications import notify_new_report, specialists_prepared
 from app.reporting import logic
 
 # Where the pick map opens before anything is chosen, and how close it starts.
@@ -628,21 +622,6 @@ def specialists_notice(
                 st.code(notice.get("body") or "", language=None)
 
 
-def notification_lines(results: list[dict], lang: str) -> None:
-    """Quiet per-channel status; a failure is a note, never an error page."""
-    sent = [item for item in results if item["status"] == SENT]
-    failed = [item for item in results if item["status"] == FAILED]
-    waiting = [item for item in results if item["status"] == NOT_CONFIGURED]
-
-    if sent:
-        channels = " · ".join(item["label"] for item in sent)
-        st.success(f"{t('notify.summary_prepared', lang)}: {channels}")
-    for item in waiting:
-        st.caption(f"{item['label']}: {item['detail']}")
-    for item in failed:
-        st.warning(f"{item['label']}: {item['detail']}")
-
-
 # --- Shared page pieces --------------------------------------------------
 def hero(headline_key: str, eyebrow_key: str, lede_key: str, lang: str, steps: bool = False) -> None:
     """Page hero: eyebrow, headline, one-line lede, optional three-step strip."""
@@ -928,8 +907,7 @@ def _show_saved(saved: dict, lang: str) -> None:
         else:
             st.caption(t("report.no_duplicate", lang))
 
-        notification_lines(saved.get("notifications") or [], lang)
-        specialists_notice(saved.get("specialists"), lang)
+        st.markdown(t("report.thanks", lang))
 
         st.caption(t("report.on_map", lang))
         if st.button(t("report.new", lang)):
