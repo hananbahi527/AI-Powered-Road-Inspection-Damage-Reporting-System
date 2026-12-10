@@ -373,12 +373,24 @@ def _position_key(box: Mapping[str, Any], width: int, height: int) -> str:
 
 
 def position_text(
-    box: Mapping[str, Any], width: int, height: int, lang: str = DEFAULT_LANGUAGE
+    box: Mapping[str, Any],
+    width: int,
+    height: int,
+    lang: str = DEFAULT_LANGUAGE,
+    short: bool = False,
 ) -> str:
-    """Where one detection sits in the photo, in plain words."""
+    """Where one detection sits in the photo, in plain words.
+
+    ``short`` returns the two-word form ("lower right") for a table column,
+    while the sentence form ("in the lower right of the photo") stays the
+    default for running text.
+    """
     if not box:
-        return t("pos.unknown", lang)
-    return t(_position_key(box, width, height), lang)
+        return "—" if short else t("pos.unknown", lang)
+    key = _position_key(box, width, height)
+    if short:
+        key = "pos.short." + key.split(".", 1)[1]
+    return t(key, lang)
 
 
 def _join_items(items: Sequence[str], lang: str) -> str:
