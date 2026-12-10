@@ -58,6 +58,10 @@ from app.reporting import logic
 PICK_MAP_CENTER = (30.0444, 31.2357)
 PICK_MAP_ZOOM = 12
 
+# Access code for the Specialists page. Change the default here, or set
+# MATAB_SPECIALISTS_CODE in the environment, to give the team a different code.
+SPECIALISTS_CODE = os.environ.get("MATAB_SPECIALISTS_CODE", "matab2026")
+
 try:  # issue #5 storage module; kept optional so the page still runs without it
     import database
 
@@ -290,6 +294,14 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
   .mt-steps{ grid-template-columns:1fr; gap:.85rem; }
   .mt-bar-row{ grid-template-columns:minmax(7rem,1fr) 2fr 2.2rem; }
 }
+@media (max-width:600px){
+  [data-testid="stMainBlockContainer"]{ padding:1.1rem .7rem 2.4rem; }
+  [data-testid="stMainBlockContainer"] h1{ font-size:1.5rem; }
+  .mt-table{ font-size:.72rem; }
+  .mt-table th, .mt-table td{ padding:.42rem .4rem; }
+  .mt-brand-name{ font-size:.95rem; }
+  .mt-brand-sub{ font-size:.72rem; }
+}
 """
 
 RTL_CSS = """
@@ -304,6 +316,12 @@ RTL_CSS = """
 .mt-table th{ text-align:start; }
 .mt-table td.mt-num, .mt-table td.mt-box, .mt-bar-value{ text-align:end; }
 [data-testid="stSidebarUserContent"] [data-testid="stRadioOption"]{ padding-inline:.6rem; }
+/* Streamlit's own CSS pins these blocks to text-align:left, which leaves RTL
+   text hugging the wrong edge and breaks the wrap of the storage note. */
+.mt-brand, .mt-brand span, .mt-brand-name, .mt-brand-sub,
+.mt-note, .mt-lede, .mt-card-head, .mt-steps{ text-align:start !important; }
+.mt-table{ text-align:start; }
+[data-testid="stSidebarUserContent"] [data-testid="stCaptionContainer"]{ text-align:right !important; }
 """
 
 MARK_SVG = (
@@ -875,7 +893,36 @@ def _render_map(html: str, height: int) -> None:
         st.components.v1.html(html, height=height)
 
 
+def _specialists_gate(lang: str) -> bool:
+    """Ask for the access code. True once it has been accepted this session."""
+    if st.session_state.get("specialists_unlocked"):
+        return True
+
+    with st.container(key="gate-card"):
+        _html(_card_head(t("spec.gate_title", lang)))
+        _html(
+            f"<p class='mt-note' dir='{_direction(lang)}'>{escape(t('spec.gate_hint', lang))}</p>"
+        )
+        with st.form("specialists_gate", border=False, clear_on_submit=False):
+            code = st.text_input(
+                t("spec.gate_label", lang), type="password", key="specialists_code"
+            )
+            submitted = st.form_submit_button(
+                t("spec.gate_button", lang), type="primary"
+            )
+    if submitted:
+        if code.strip() == SPECIALISTS_CODE:
+            st.session_state["specialists_unlocked"] = True
+            st.rerun()
+        else:
+            st.error(t("spec.gate_wrong", lang))
+    return False
+
+
 def page_specialists(lang: str) -> None:
+    if not _specialists_gate(lang):
+        return
+
     hero("spec.title", "spec.eyebrow", "spec.lede", lang)
 
     reports, error = load_reports()
