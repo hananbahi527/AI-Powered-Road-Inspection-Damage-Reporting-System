@@ -38,7 +38,21 @@ from typing import Any
 #     {"name": "إدارة الطرق - أسيوط", "email": "roads@example.gov.eg", "telegram_chat_id": ""},
 #     {"name": "فريق الصيانة", "email": "", "telegram_chat_id": "123456789"},
 # ]
-SPECIALISTS: list[dict[str, str]] = []
+# Demo placeholders only: no real people, no real addresses. Replace these with the
+# team's addresses after the submission, or set them in Manage app > Settings > Secrets
+# with a [[specialists]] block, which wins over this list.
+SPECIALISTS: list[dict[str, str]] = [
+    {
+        "name": "Specialist one (placeholder)",
+        "email": "specialist.one@example.com",
+        "telegram_chat_id": "",
+    },
+    {
+        "name": "Specialist two (placeholder)",
+        "email": "specialist.two@example.com",
+        "telegram_chat_id": "",
+    },
+]
 
 # --- Which channels are on ----------------------------------------------
 CHANNELS: dict[str, bool] = {
