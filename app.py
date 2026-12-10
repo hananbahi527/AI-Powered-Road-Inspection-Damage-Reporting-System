@@ -290,6 +290,15 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 
 /* --- small screens --- */
 @media (max-width:900px){
+  /* Streamlit moves the sidebar toggle into the header on narrow screens, and the
+     chrome rule above hides that header, which leaves phones with no way to reach
+     the language switch or the page nav. Bring back the header and its toggle only. */
+  header[data-testid="stHeader"], [data-testid="stToolbar"]{ display:flex !important; background:transparent !important; }
+  header[data-testid="stHeader"]{ height:auto !important; }
+  [data-testid="stHeader"] [data-testid="stBaseButton-header"],
+  [data-testid="stHeader"] [data-testid="stMainMenuButton"],
+  [data-testid="stHeader"] [data-testid="stStatusWidget"],
+  [data-testid="stHeader"] [data-testid="stAppDeployButton"]{ display:none !important; }
   [data-testid="stMainBlockContainer"]{ padding:1.6rem 1.1rem 3rem; }
   .mt-steps{ grid-template-columns:1fr; gap:.85rem; }
   .mt-bar-row{ grid-template-columns:minmax(7rem,1fr) 2fr 2.2rem; }
