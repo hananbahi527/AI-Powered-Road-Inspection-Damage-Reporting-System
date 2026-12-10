@@ -314,6 +314,54 @@ STRINGS: dict[str, dict[str, str]] = {
     "notify.no_recipient": {"en": "No recipient.", "ar": "مفيش مستلم."},
     "notify.unexpected": {"en": "Unexpected error: {problem}", "ar": "حصل خطأ غير متوقع: {problem}"},
     "notify.unexpected_label": {"en": "Notifications", "ar": "الإشعارات"},
+    "notify.msg_types": {
+        "en": "Damage types: {items}",
+        "ar": "أنواع الضرر: {items}",
+    },
+    "notify.msg_link": {
+        "en": "Specialists page: {url}",
+        "ar": "صفحة المختصين: {url}",
+    },
+    "notify.spec.title": {
+        "en": "Notification prepared for {count} specialists",
+        "ar": "الإشعار اتجهّز لـ {count} مختص",
+    },
+    "notify.spec.title_one": {
+        "en": "Notification prepared for one specialist",
+        "ar": "الإشعار اتجهّز لمختص واحد",
+    },
+    "notify.spec.none": {
+        "en": "No specialist contacts are set yet, so the notice has nowhere to go.",
+        "ar": "مفيش مختصين متسجلين لسه، فالإشعار مالوش مستلم.",
+    },
+    "notify.spec.recipients": {
+        "en": "To: {names}",
+        "ar": "المستلمين: {names}",
+    },
+    "notify.spec.smtp": {
+        "en": "Mail server configured",
+        "ar": "سيرفر البريد متظبط",
+    },
+    "notify.spec.simulation": {
+        "en": "Simulation mode, no mail server configured. Nothing leaves the app.",
+        "ar": "وضع المحاكاة، مفيش سيرفر بريد متظبط. مفيش حاجة بتطلع بره التطبيق.",
+    },
+    "notify.spec.subject": {
+        "en": "Subject: {subject}",
+        "ar": "الموضوع: {subject}",
+    },
+    "notify.spec.body": {
+        "en": "Message",
+        "ar": "نص الرسالة",
+    },
+    "notify.spec.card_title": {
+        "en": "Specialist notification",
+        "ar": "إشعار المختصين",
+    },
+    "spec.notice_title": {
+        "en": "Latest report notification",
+        "ar": "إشعار آخر بلاغ",
+    },
     "notify.msg_title": {"en": "New Matab report: {id}", "ar": "بلاغ جديد على مطب — رقم {id}"},
     "notify.msg_type": {"en": "Damage type: {labels}", "ar": "نوع الضرر: {labels}"},
     "notify.msg_location": {"en": "Location: {location}", "ar": "الموقع: {location}"},
