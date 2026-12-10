@@ -28,9 +28,26 @@
 </p>
 
 > [!IMPORTANT]
-> **Matab is under active development.** The local road-damage detection component is implemented; reporting, storage, maps, and the dashboard remain planned. Check the [GitHub issues](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues) for current implementation status.
+> **Matab runs as a demo today.** The Streamlit app, report storage, the map, the duplicate warning and the specialist notification preview are implemented and run on a live deployment. It is a student hackathon MVP, not an inspection tool. What it does not do is listed under [Demo limits](#demo-limits). Check the [GitHub issues](https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System/issues) for what is still open.
 
 ---
+
+## What works today
+
+- **Detection.** A JPEG or PNG goes through YOLOv8s trained on RDD2022 and comes back with damage classes, confidence scores and pixel boxes, plus an annotated image.
+- **Report.** The citizen marks the spot on the map, or uses the browser's location button when the browser allows it, may add an optional comment, and sends the report. Coordinates are validated before saving.
+- **Storage.** Each report is saved to a SQLite file (`matab.db`): id, timestamp, image reference, detections as JSON, latitude, longitude, duplicate flag and comment.
+- **Specialists page.** A map of saved reports, a table with the comment column, a damage breakdown, and a duplicate warning for reports within 25 m that share a damage type. The page asks for an access code.
+- **Notification preview.** The specialist message is assembled and shown on the page. It is not sent.
+- **Languages.** English by default, Arabic selectable in the sidebar, with a right-to-left layout.
+
+## Demo limits
+
+- Reports live in a SQLite file on the machine running the app. On Streamlit Community Cloud that disk is temporary, so every app restart wipes the reports and the uploaded photos.
+- The specialist notification is prepared, never sent. No mail server or bot token is configured, the addresses are placeholders, and the app says so on the page.
+- The model weights are not in the repository. The app downloads the pinned checkpoint on first use and checks its size and SHA-256 before loading it, so the first run needs network access and takes a few seconds longer.
+- Detection is a research model. It misses damage and produces false positives, and it is no substitute for a person looking at the road.
+- The Specialists access code is a demo gate, not authentication.
 
 
 
@@ -38,12 +55,12 @@
 
 **Matab** is an AI-powered road inspection and damage-reporting system. It aims to make it easier to identify visible road defects, record where they are, and organize reports for review.
 
-A user will be able to submit a road image, enter its location, and receive a structured report. The MVP will:
+A user submits a road image, marks the location on the map, and receives a structured report. The MVP:
 
-1. use a pretrained computer-vision model to detect supported road damage,
-2. save the detection and location as a report,
-3. display geolocated reports on an interactive map, and
-4. flag reports that may describe the same damage so a person can review them.
+1. uses a pretrained computer-vision model to detect supported road damage,
+2. saves the detection and location as a report,
+3. displays geolocated reports on an interactive map, and
+4. flags reports that may describe the same damage so a person can review them.
 
 The project is being developed as a learning-focused student hackathon project. The team will learn the required tools while implementing the system, starting with a small working version and adding complexity only when needed.
 
@@ -68,26 +85,26 @@ The first version focuses on three core capabilities.
 
 The application accepts a local JPEG or PNG and runs a pretrained YOLOv8s model trained for road damage. The detector returns validated class IDs and names, confidence scores and pixel bounding boxes where supplied by the model, and can save an annotated PNG. Invalid files and model failures produce specific exceptions. The model loads once per configured weights path and runs on CPU, using CUDA when PyTorch reports it available. See [Road Damage Detection](#road-damage-detection) for installation and use.
 
-The initial scope uses an existing pretrained model; training, fine-tuning, video, severity scoring, and dashboard work are outside this component.
+The initial scope uses an existing pretrained model; training, fine-tuning, video and severity scoring are outside it.
 
 ### 2. Geotagged damage reports
 
-Each report will connect the submitted image and detection result to a location.
+Each report connects the submitted image and detection result to a location.
 
-Planned first-version behavior:
-- Let the user enter latitude and longitude manually.
+First-version behavior:
+- Let the user set the location by tapping the map, or with the browser's location button when it is available.
 - Validate latitude (−90 to 90) and longitude (−180 to 180).
 - Record the submission date and time.
 - Store the image reference, coordinates, and detection information together.
 
 > [!NOTE]
-> Detecting damage in an image does **not** reveal where the image was taken. The first version uses manually entered coordinates. Automatic GPS access and image EXIF extraction are optional future improvements, not MVP requirements. Coordinates used with public sample images must be clearly labelled as demonstration data.
+> Detecting damage in an image does **not** reveal where the image was taken. The location comes from the user: a tap on the map, or the browser's location button, which works only when the browser allows it and the page is served over HTTPS. EXIF extraction is not implemented. Coordinates used with public sample images must be clearly labelled as demonstration data.
 
 ### 3. Interactive damage map
 
-The application will display saved reports that have valid coordinates.
+The application displays saved reports that have valid coordinates.
 
-Planned first-version behavior:
+First-version behavior:
 - Display a map with a marker for each geolocated report.
 - Show basic report details when a marker is selected.
 - Exclude reports without valid coordinates.
@@ -95,9 +112,9 @@ Planned first-version behavior:
 
 ### 4. Possible duplicate identification
 
-The application will flag reports that may describe the same road issue.
+The application flags reports that may describe the same road issue.
 
-Planned first-version behavior:
+First-version behavior:
 - Compare a new report's coordinates with saved reports.
 - Compare damage categories when available.
 - Use a simple, documented distance threshold.
@@ -113,7 +130,7 @@ The initial end-to-end workflow is:
 flowchart TD
     A["User uploads a road image"] --> B["Pretrained YOLO model"]
     B --> C["Display damage detections"]
-    C --> D["User enters coordinates"]
+    C --> D["User marks the spot on the map"]
     D --> E["Create structured report"]
     E --> F["Save report in SQLite"]
     F --> G["Check nearby reports for possible duplicates"]
@@ -165,19 +182,19 @@ Tasks are documented as independent GitHub issues. They are not permanently assi
 
 ## Proposed report data
 
-The report structure will be agreed on before the components are integrated. The following fields are a starting point:
+The report structure the app stores today:
 
 | Field | Description |
 |---|---|
-| `id` | Unique report identifier |
-| `created_at` | Submission date and time |
+| `report_id` | Unique report identifier |
+| `timestamp` | Submission date and time |
 | `image_path` | Reference to the submitted image |
-| `latitude`, `longitude` | User-provided location |
-| `location_source` | For example, `user` or `demo` |
-| `detections` | Detected damage labels, boxes, and confidence scores |
-| `possible_duplicate_of` | Reference to a potentially matching report, if any |
+| `latitude`, `longitude` | Location the user set on the map, validated before saving |
+| `detections` | Detected damage labels, boxes and confidence scores, stored as JSON |
+| `comment` | Optional note from the citizen, at most 500 characters, nullable |
+| `is_duplicate` | Flag set when a nearby report shares a damage type |
 
-Field names and storage details may change during implementation.
+Field names and storage details may change as the project develops.
 
 ## Data and model
 
@@ -223,23 +240,39 @@ This tree shows the directories and files currently tracked in the repository. D
 .
 ├── app/
 │   ├── __init__.py
-│   └── detection/
-│       ├── __init__.py
-│       └── detector.py
+│   ├── detection/
+│   │   ├── __init__.py
+│   │   └── detector.py          # YOLOv8s wrapper: load, infer, annotate
+│   ├── reporting/
+│   │   ├── __init__.py
+│   │   └── logic.py             # map html, duplicate rule, checkpoint download
+│   ├── geolocate.py             # optional device location button
+│   ├── geolocate_asset/
+│   │   └── index.html           # the button component the browser runs
+│   ├── i18n.py                  # every string, English and Arabic
+│   └── notifications.py         # builds the specialist message
 ├── docs/
 │   └── assets/
-├── tests/
-│   └── test_detection.py
+├── tests/                       # detector, reporting, config, notifications,
+│                                # languages, geolocation and the app flow
+├── app.py                       # Streamlit app: citizen page and specialists page
+├── config.py                    # channels and specialists, from env or secrets
+├── database.py                  # SQLite storage for reports
+├── packages.txt                 # system libraries for the detector on Debian
+├── secrets.toml.example         # every optional setting, all off by default
+├── README-DASHBOARD.md          # build notes for the dashboard package (Arabic)
+├── .github/workflows/tests.yml
 ├── .gitignore
+├── LICENSE
 ├── README.md
-└── requirements.txt         # Pinned detection dependencies
+└── requirements.txt             # pinned detection and dashboard dependencies
 ```
 
 ## Getting started
 
-The repository currently provides the detector as an importable Python module. The setup and inference instructions below apply to that component; the dashboard and full reporting workflow are not implemented yet.
+The repository provides two things: the Streamlit app (`app.py`) and the detector as an importable Python module (`app/detection/detector.py`). The steps below set up both; [Road Damage Detection](#road-damage-detection) covers using the detector on its own.
 
-**Prerequisites:** Git, Python 3.11 or later, and pip.
+**Prerequisites:** Git, Python 3.11 or later, and pip. On Debian or Ubuntu the detector also needs two system libraries, listed in `packages.txt` (`libgl1`, `libglib2.0-0`).
 
 ### 1. Clone the repository
 
@@ -266,7 +299,33 @@ source .venv/bin/activate
 
 ### 3. Install dependencies
 
-Install the pinned detection dependencies from `requirements.txt`. See [Road Damage Detection](#road-damage-detection) for the local inference example and model setup.
+```bash
+python -m pip install -r requirements.txt
+```
+
+`requirements.txt` pins both stacks: Ultralytics, PyTorch and Pillow for detection, Streamlit, Folium and streamlit-folium for the app.
+
+### 4. Run the app
+
+```bash
+streamlit run app.py
+```
+
+That opens the citizen page. The first run downloads the checkpoint described under [Model and provenance](#model-and-provenance) into `models/`, checks its size and SHA-256, then loads it. Uploaded photos and the SQLite file (`matab.db`) are written next to the app and are gitignored.
+
+Optional settings, all off by default:
+
+- `MATAB_DB_PATH` moves the SQLite file.
+- `MATAB_SPECIALISTS_CODE` sets the access code on the Specialists page. Without it the app falls back to a demo code written in `app.py`.
+- `MATAB_CHANNEL_EMAIL`, `MATAB_CHANNEL_TELEGRAM` and the matching keys switch on real mail or bot delivery. `secrets.toml.example` lists every key: copy it to `.streamlit/secrets.toml`, or paste the same content into the app's Secrets box on Streamlit Community Cloud. With nothing set, the dashboard is the only destination and the message stays prepared.
+
+### 5. Run the tests
+
+```bash
+python -m pytest
+```
+
+The suite covers the detector's error paths and result parsing, the reporting logic and duplicate rule, the configuration loader, the notification builder, both languages, the geolocation helper, and the app flow. Five flow tests need the checkpoint and a real road photo; they skip when the weights are absent.
 
 ## Road Damage Detection
 
@@ -375,24 +434,24 @@ Example shape (values are illustrative, not a prediction):
 
 An annotated PNG is saved by default. Its filename is the input image stem followed by `_annotated.png`, under `runs/detections/` by default. It contains the model's boxes, class names, and confidence values when available; a zero-detection result is saved as an unchanged visual copy. The source image is never overwritten. Pass `annotate=False` to skip writing. JPEG and PNG are supported; unsupported, empty, missing, unreadable, corrupt, or larger-than-40-megapixel images raise `ImageInputError`. Invalid confidence-threshold values raise `DetectionConfigurationError`. Missing weights raise `ModelWeightsError`; loading, inference, malformed output, and annotation failures have their own `DetectionError` subclasses. Failures are raised instead of being reported as an empty detection list.
 
-The component has no dependency on Streamlit and does not create or persist a full report, coordinates, or database record. Its fields intentionally fit the proposed report's existing `image_path` and `detections` fields.
+The detector component itself has no dependency on Streamlit and does not create or persist a report, coordinates, or database record. Its fields intentionally fit the proposed report's existing `image_path` and `detections` fields.
 
 ## Roadmap and future extensions
 
 | Milestone | Goal | Status |
 |---|---|---|
 | Project definition | Define the problem, MVP, and implementation issues | In progress |
-| Damage detection | Run a pretrained model on road images | Implemented; local tests pass |
-| Report creation and storage | Save image, detections, and validated coordinates | Planned |
-| Interactive map | Display saved geolocated reports | Planned |
-| Duplicate identification | Flag likely matches for review | Planned |
-| Integration and testing | Demonstrate the complete workflow | Planned |
+| Damage detection | Run a pretrained model on road images | Implemented; runs on the live app |
+| Report creation and storage | Save image, detections, and validated coordinates | Implemented; SQLite, wiped on restart on Streamlit Cloud |
+| Interactive map | Display saved geolocated reports | Implemented |
+| Duplicate identification | Flag likely matches for review | Implemented; 25 m and the same damage type |
+| Integration and testing | Demonstrate the complete workflow | Working demo; see [Demo limits](#demo-limits) |
 | Agentic AI layer | Explore an agent that orchestrates working tools and explains its actions | Future |
 
 ### Possible future extensions
 
 After the MVP is functional, the project may explore:
-- Automatic GPS and image EXIF extraction.
+- Image EXIF extraction (the browser location button already covers the device case).
 - Image similarity for stronger duplicate suggestions.
 - Damage severity assessment.
 - Risk-aware maintenance prioritization.
