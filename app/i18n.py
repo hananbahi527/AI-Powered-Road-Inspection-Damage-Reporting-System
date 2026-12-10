@@ -116,6 +116,31 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "The pin stays where you tapped. Tap again to move it.",
         "ar": "الدبوس بيفضل مكان ما دوست. دوس تاني لو عايز تغيّره.",
     },
+    "geo.button": {"en": "Use my location", "ar": "استخدم مكاني"},
+    "geo.hint": {
+        "en": "The browser will ask for permission. You can also tap the map.",
+        "ar": "المتصفح هيسألك على الإذن. وينفع كمان تدوس على الخريطة.",
+    },
+    "geo.set": {
+        "en": "Location taken from your device, accurate to about {metres} m. Tap the map to adjust it.",
+        "ar": "المكان اتاخد من جهازك، بدقة حوالي {metres} متر. دوس على الخريطة لو عايز تعدّله.",
+    },
+    "geo.error.denied": {
+        "en": "Your browser did not allow location access. Tap the map to set the location.",
+        "ar": "المتصفح مش سامح بالوصول للمكان. دوس على الخريطة عشان تحدد المكان.",
+    },
+    "geo.error.unavailable": {
+        "en": "The browser could not get a location fix. Tap the map to set the location.",
+        "ar": "المتصفح مقدرش يجيب مكانك. دوس على الخريطة عشان تحدد المكان.",
+    },
+    "geo.error.timeout": {
+        "en": "Getting the location took too long. Tap the map to set the location.",
+        "ar": "جلب المكان خد وقت طويل. دوس على الخريطة عشان تحدد المكان.",
+    },
+    "geo.error.unsupported": {
+        "en": "This browser does not offer a location. Tap the map to set the location.",
+        "ar": "المتصفح ده مش بيدعم تحديد المكان. دوس على الخريطة عشان تحدد المكان.",
+    },
     "report.comment_label": {
         "en": "Anything the specialist should know? (optional)",
         "ar": "في حاجة المختص لازم يعرفها؟ (اختياري)",
