@@ -485,6 +485,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "في أسفل الصورة ناحية اليمين",
     },
     "pos.unknown": {"en": "in the photo", "ar": "في الصورة"},
+    # Two-word forms for the table column, so it never needs a wide column.
+    "pos.short.center": {"en": "center", "ar": "النص"},
+    "pos.short.top": {"en": "top", "ar": "فوق"},
+    "pos.short.bottom": {"en": "bottom", "ar": "تحت"},
+    "pos.short.left": {"en": "left", "ar": "شمال"},
+    "pos.short.right": {"en": "right", "ar": "يمين"},
+    "pos.short.top_left": {"en": "top left", "ar": "فوق شمال"},
+    "pos.short.top_right": {"en": "top right", "ar": "فوق يمين"},
+    "pos.short.bottom_left": {"en": "bottom left", "ar": "تحت شمال"},
+    "pos.short.bottom_right": {"en": "bottom right", "ar": "تحت يمين"},
     # --- damage type names (families, for the board breakdown) ----------
     "type.D00": {"en": "Longitudinal cracks", "ar": "شروخ طولية"},
     "type.D10": {"en": "Transverse cracks", "ar": "شروخ عرضية"},
