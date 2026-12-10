@@ -14,3 +14,13 @@ datasets/
 # Generated inference output
 runs/detections/
 *_annotated.png
+
+# Application data: local database and uploaded photos never belong in the repo
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets
+.streamlit/secrets.toml
+secrets.toml
