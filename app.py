@@ -575,7 +575,12 @@ def raw_detections_table_html(payload: dict, lang: str) -> str:
 
 # --- Saving --------------------------------------------------------------
 def save_report(
-    payload: dict, source_path: str, latitude: float, longitude: float, matches: list
+    payload: dict,
+    source_path: str,
+    latitude: float,
+    longitude: float,
+    matches: list,
+    comment: str = "",
 ) -> dict:
     """Store the photo and the report through database.py; returns the saved row."""
     IMAGES_DIR.mkdir(parents=True, exist_ok=True)
@@ -588,6 +593,7 @@ def save_report(
         "latitude": latitude,
         "longitude": longitude,
         "is_duplicate": bool(matches),
+        "comment": comment,
     }
     return database.create_report(report_data)
 
@@ -802,28 +808,26 @@ def page_report(lang: str) -> None:
         picked = _pick_map(lang)
         if picked is not None:
             st.session_state["picked_point"] = picked
-            st.session_state["input_lat"] = f"{picked[0]:.5f}"
-            st.session_state["input_lon"] = f"{picked[1]:.5f}"
+        chosen = st.session_state.get("picked_point")
 
-        # A form, so a typed coordinate is submitted with the click without the
-        # person having to press Enter in each field first.
+        # A form, so the note and the click are submitted together.
         with st.form("report_form", border=False, clear_on_submit=False):
-            col_lat, col_lon = st.columns(2, gap="medium")
-            latitude_raw = col_lat.text_input(
-                t("report.lat_label", lang), key="input_lat", placeholder="30.0444"
+            comment = st.text_area(
+                t("report.comment_label", lang),
+                key="input_comment",
+                placeholder=t("report.comment_placeholder", lang),
+                max_chars=500,
+                height=110,
             )
-            longitude_raw = col_lon.text_input(
-                t("report.lon_label", lang), key="input_lon", placeholder="31.2357"
-            )
-            st.caption(t("report.location_example", lang))
+            if chosen is None:
+                st.caption(t("report.pick_required_hint", lang))
             submitted = st.form_submit_button(t("report.submit", lang), type="primary")
 
         if submitted:
-            latitude, longitude, errors = logic.validate_coordinates(latitude_raw, longitude_raw)
-            for field, code in errors.items():
-                st.error(logic.coordinate_error_text(field, code, lang))
-            if errors:
+            if chosen is None:
+                st.error(t("report.location_required", lang))
                 return
+            latitude, longitude = float(chosen[0]), float(chosen[1])
 
             ok, problem = storage_status(lang)
             if not ok:
@@ -839,7 +843,9 @@ def page_report(lang: str) -> None:
             matches = logic.find_possible_duplicates(candidate, existing)
 
             try:
-                report = save_report(payload, detection["source"], latitude, longitude, matches)
+                report = save_report(
+                    payload, detection["source"], latitude, longitude, matches, comment
+                )
             except Exception as exc:
                 st.error(t("report.save_failed", lang, problem=str(exc)[:200]))
                 return
@@ -904,7 +910,9 @@ def _show_saved(saved: dict, lang: str) -> None:
         st.caption(t("report.on_map", lang))
         if st.button(t("report.new", lang)):
             st.session_state["upload_round"] = st.session_state.get("upload_round", 0) + 1
-            for key in ("detection", "saved", "input_lat", "input_lon", "picked_point"):
+            for key in (
+                "detection", "saved", "input_lat", "input_lon", "picked_point", "input_comment",
+            ):
                 st.session_state.pop(key, None)
             st.rerun()
 
@@ -992,6 +1000,7 @@ def page_specialists(lang: str) -> None:
         return
 
     hero("spec.title", "spec.eyebrow", "spec.lede", lang)
+    st.caption(t("spec.demo_note", lang))
 
     reports, error = load_reports()
 
@@ -1069,6 +1078,9 @@ def page_specialists(lang: str) -> None:
                         ),
                         t("spec.table.duplicate", lang): st.column_config.TextColumn(
                             t("spec.table.duplicate", lang), width="small"
+                        ),
+                        t("spec.table.comment", lang): st.column_config.TextColumn(
+                            t("spec.table.comment", lang), width="medium"
                         ),
                     },
                 )
