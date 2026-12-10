@@ -31,8 +31,8 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "sidebar.language": {"en": "Language", "ar": "اللغة"},
     "sidebar.note": {
-        "en": "Detection: YOLOv8s trained on RDD2022. The location is typed by hand.",
-        "ar": "الكشف بموديل YOLOv8s مدرّب على RDD2022. المكان بيتكتب بإيدك.",
+        "en": "Detection: YOLOv8s trained on RDD2022. The location is picked on the map.",
+        "ar": "الكشف بموديل YOLOv8s مدرّب على RDD2022. المكان بيتحدد على الخريطة.",
     },
     "common.page": {"en": "Page", "ar": "الصفحة"},
     "common.yes": {"en": "Yes", "ar": "أيوه"},
@@ -109,12 +109,28 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "report.location_title": {"en": "Where is the damage?", "ar": "مكان الضرر"},
     "report.location_hint": {
-        "en": "Type the latitude and longitude yourself. A photo alone does not say where it was taken.",
-        "ar": "اكتب خط العرض وخط الطول بإيدك. الصورة لوحدها مش بتقول المكان.",
+        "en": "Tap the spot on the map where the damage is. That tap is how the report gets its location.",
+        "ar": "دوس على مكان الضرر على الخريطة. الدوسة دي هي اللي بتحدد مكان البلاغ.",
     },
     "report.pick_hint": {
-        "en": "Or tap the spot on the map and the two numbers fill in by themselves.",
-        "ar": "أو دوس على المكان على الخريطة والرقمين هيتكتبوا لوحدهم.",
+        "en": "The pin stays where you tapped. Tap again to move it.",
+        "ar": "الدبوس بيفضل مكان ما دوست. دوس تاني لو عايز تغيّره.",
+    },
+    "report.comment_label": {
+        "en": "Anything the specialist should know? (optional)",
+        "ar": "في حاجة المختص لازم يعرفها؟ (اختياري)",
+    },
+    "report.comment_placeholder": {
+        "en": "How bad is it? In a driving lane, next to a school, getting worse?",
+        "ar": "الضرر قد إيه؟ في حارة العربية، ولا جنب مدرسة، ولا بيتدهور؟",
+    },
+    "report.pick_required_hint": {
+        "en": "Tap the map above to set the location before you send.",
+        "ar": "دوس على الخريطة اللي فوق عشان تحدد المكان قبل ما تبعت.",
+    },
+    "report.location_required": {
+        "en": "The report needs a location: tap the spot on the map where the damage is, then send.",
+        "ar": "البلاغ محتاج مكان: دوس على مكان الضرر على الخريطة، وبعدين ابعت.",
     },
     "report.lat_label": {"en": "Latitude", "ar": "خط العرض (latitude)"},
     "report.lon_label": {"en": "Longitude", "ar": "خط الطول (longitude)"},
@@ -123,8 +139,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "مثال من القاهرة: 30.0444 و31.2357. وينفع كمان تكتب بالأرقام العربية زي ٣٠٫٠٤.",
     },
     "report.location_howto": {
-        "en": "To get the two numbers: open Google Maps, press and hold the spot until a pin drops, then copy the numbers it shows (latitude first).",
-        "ar": "إزاي تجيب الرقمين: افتح خرائط جوجل، دوس مطوّل على المكان لحد ما الدبوس ينزل، وبعدين انسخ الرقمين اللي هيطلعوا (خط العرض الأول).",
+        "en": "Drag and zoom the map first if the street is hard to find.",
+        "ar": "اسحب الخريطة وكبّرها الأول لو الشارع مش سهل تلاقيه.",
     },
     "report.submit": {"en": "Report", "ar": "بلّغ"},
     "report.saved": {"en": "Report saved. ID: {id}", "ar": "البلاغ اتحفظ. رقمه: {id}"},
@@ -204,6 +220,10 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "spec.empty_cta": {"en": "Open the report page", "ar": "افتح صفحة البلاغ"},
     "spec.map_title": {"en": "Report map", "ar": "خريطة البلاغات"},
+    "spec.demo_note": {
+        "en": "Demo data: these reports sit in a temporary store and are cleared when the app restarts.",
+        "ar": "بيانات تجريبية: البلاغات دي متخزنة مؤقتًا وبتتمسح لما التطبيق يعيد التشغيل.",
+    },
     "spec.storage_note": {
         "en": "SQLite storage is local: reports survive closing and reopening the app on your machine. On the hosted demo, a server restart starts from an empty disk.",
         "ar": "التخزين هنا SQLite على الجهاز: البلاغات بتفضل موجودة لو قفلت التطبيق وفتحته تاني. أما في النسخة المنشورة على النت، أي إعادة تشغيل للسيرفر بتبدأ من قرص فاضي.",
@@ -214,6 +234,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "spec.table.type": {"en": "Damage type", "ar": "نوع الضرر"},
     "spec.table.location": {"en": "Location", "ar": "الموقع"},
     "spec.table.duplicate": {"en": "Duplicate", "ar": "تكرار"},
+    "spec.table.comment": {"en": "Citizen note", "ar": "ملاحظة المواطن"},
     "spec.channels_expander": {
         "en": "Specialist notifications: what is on right now?",
         "ar": "إشعارات المختصين — إيه اللي شغّال دلوقتي؟",
@@ -369,6 +390,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "notify.msg_type": {"en": "Damage type: {labels}", "ar": "نوع الضرر: {labels}"},
     "notify.msg_location": {"en": "Location: {location}", "ar": "الموقع: {location}"},
     "notify.msg_time": {"en": "Recorded: {time}", "ar": "التاريخ: {time}"},
+    "notify.msg_comment": {"en": "Note from the citizen: {comment}", "ar": "ملاحظة من المواطن: {comment}"},
     "notify.msg_duplicate": {
         "en": "Note: a nearby report has the same damage type and needs human review.",
         "ar": "تنبيه: فيه بلاغ قريب بنفس النوع، محتاج مراجعة بشرية.",
@@ -446,6 +468,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "map.popup.confidence": {"en": "Confidence", "ar": "الثقة"},
     "map.popup.date": {"en": "Date", "ar": "التاريخ"},
     "map.popup.location": {"en": "Location", "ar": "الموقع"},
+    "map.popup.comment": {"en": "Note from the citizen", "ar": "ملاحظة من المواطن"},
     "map.popup.duplicate": {
         "en": "Flagged as a possible duplicate",
         "ar": "متعلّم عليها كتكرار محتمل",
