@@ -1,0 +1,574 @@
+"""Every user-facing string, English and Egyptian Arabic side by side.
+
+English is the primary language (the judges read English); Arabic is the
+alternative. Nothing in the UI is hardcoded in one language: the app calls
+``t("key", lang)`` and this file is the only place text lives, so adding a
+third language means adding a column here and one entry in LANGUAGES.
+
+Damage class names (D00-LongitudinalCrack, D40-Pothole, ...) are model output
+and are never translated; they come from the detector, not from this file.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+LANGUAGES: dict[str, str] = {"en": "English", "ar": "العربية"}
+DEFAULT_LANGUAGE = "en"
+RTL_LANGUAGES = {"ar"}
+
+# Prefixes whose Arabic counted nouns deliberately drop the numeral
+# ("حفرة" for one, "حفرتين" for two). The placeholder test skips them.
+NUMERAL_FREE_PREFIXES = ("family.",)
+
+STRINGS: dict[str, dict[str, str]] = {
+    # --- shell ----------------------------------------------------------
+    "app.name": {"en": "Matab", "ar": "مطب"},
+    "sidebar.tagline": {
+        "en": "Road damage from a photo, reported with a location.",
+        "ar": "صوّر الضرر اللي في الطريق، وإحنا نحدده ونحفظ مكانه في بلاغ.",
+    },
+    "sidebar.language": {"en": "Language", "ar": "اللغة"},
+    "sidebar.note": {
+        "en": "Detection: YOLOv8s trained on RDD2022. The location is picked on the map.",
+        "ar": "الكشف بموديل YOLOv8s مدرّب على RDD2022. المكان بيتحدد على الخريطة.",
+    },
+    "common.page": {"en": "Page", "ar": "الصفحة"},
+    "common.yes": {"en": "Yes", "ar": "أيوه"},
+    "common.no": {"en": "No", "ar": "لا"},
+    "common.unknown_damage": {"en": "unknown", "ar": "غير معروف"},
+    "common.under_one": {"en": "less than 1", "ar": "أقل من 1"},
+    "nav.report": {"en": "Report damage", "ar": "بلّغ عن ضرر"},
+    "nav.specialists": {"en": "Specialists", "ar": "لوحة المختصين"},
+    "brand.sub": {"en": "Road damage reports", "ar": "بلاغات أضرار الطرق"},
+    # --- hero and section headings --------------------------------------
+    "hero.eyebrow": {"en": "Matab · Road damage reports", "ar": "مطب · بلاغات أضرار الطرق"},
+    "hero.step1.title": {"en": "Photograph the road", "ar": "صوّر الطريق"},
+    "hero.step1.body": {
+        "en": "Any phone photo of the damage, close enough to see it.",
+        "ar": "أي صورة بالموبايل للضرر، قريبة كفاية إنه يبان.",
+    },
+    "hero.step2.title": {"en": "Mark the spot", "ar": "حدّد المكان"},
+    "hero.step2.body": {
+        "en": "Tap the damage on the map. No coordinates to type.",
+        "ar": "دوس على مكان الضرر على الخريطة. مفيش أرقام هتكتبها.",
+    },
+    "hero.step3.title": {"en": "Send it", "ar": "ابعت البلاغ"},
+    "hero.step3.body": {
+        "en": "The report lands on the specialists' map, checked for a possible duplicate.",
+        "ar": "البلاغ بيظهر على خريطة المختصين، ومعه تنبيه لو فيه بلاغ قريب بنفس النوع.",
+    },
+    # --- citizen page ---------------------------------------------------
+    "report.title": {"en": "Report road damage", "ar": "بلّغ عن ضرر في الطريق"},
+    "report.subtitle": {
+        "en": "Upload a photo of the road, tap the spot on the map, and send it. No account, no sign-in.",
+        "ar": "بلّغ عن ضرر في الطريق بصورة. مفيش تسجيل ولا حساب — صوّر، حدّد المكان، وابعت.",
+    },
+    "report.storage_warning": {
+        "en": "Storage is not ready, so the result will still show but the report will not be saved. Reason: {problem}",
+        "ar": "التخزين مش جاهز، فهنعرض النتيجة بس مش هنحفظ البلاغ. السبب: {problem}",
+    },
+    "report.uploader": {"en": "Road photo (JPG or PNG)", "ar": "صورة الطريق (JPG أو PNG)"},
+    "upload.title": {"en": "Add a road photo", "ar": "ضيف صورة للطريق"},
+    "upload.hint": {"en": "JPG or PNG, one photo per report", "ar": "JPG أو PNG، صورة واحدة لكل بلاغ"},
+    "upload.empty_title": {"en": "Nothing uploaded yet", "ar": "لسه مرفعتش صورة"},
+    "upload.empty_body": {
+        "en": "Pick a photo above and the detector runs on it straight away: you get the damage marked on your photo and a table of what was found.",
+        "ar": "اختار صورة من فوق، والكشف بيشتغل عليها على طول: هتشوف الضرر متعلّم على صورتك، وجدول فيه كل اللي لقيناه.",
+    },
+    "report.empty_hint": {
+        "en": "Upload a road photo and we will tell you what we find.",
+        "ar": "ارفع صورة للطريق، وهنقولك لقينا فيها إيه.",
+    },
+    "report.spinner": {
+        "en": "Looking for damage in the photo... the first photo takes a little longer.",
+        "ar": "بندوّر على الضرر في الصورة… أول صورة بتاخد وقت أطول شوية.",
+    },
+    "report.annotated_caption": {
+        "en": "Photo with the detected damage",
+        "ar": "الصورة بعد ما حددنا الضرر",
+    },
+    "report.original_caption": {"en": "Your photo", "ar": "الصورة اللي رفعتها"},
+    "report.table.no": {"en": "No.", "ar": "رقم"},
+    "result.title": {"en": "Result", "ar": "النتيجة"},
+    "result.verdict_label": {"en": "Detector output", "ar": "نتيجة الكشف"},
+    "result.count": {"en": "{n} detections", "ar": "{n} اكتشاف"},
+    "result.best": {"en": "top confidence {value}%", "ar": "أعلى ثقة {value}%"},
+    "report.table.type": {"en": "Damage type", "ar": "نوع الضرر"},
+    "report.table.confidence": {"en": "Confidence", "ar": "الثقة"},
+    "report.table.box": {"en": "Box in image (px)", "ar": "مكانه في الصورة (بكسل)"},
+    "report.table.where": {"en": "Where in the photo", "ar": "مكانه في الصورة"},
+    "result.technical": {
+        "en": "Technical details (raw model output)",
+        "ar": "تفاصيل فنية (نتيجة الموديل زي ما هي)",
+    },
+    "report.no_detection_table": {
+        "en": "No damage was detected in this photo, so there is no table.",
+        "ar": "مفيش ضرر اتكشف في الصورة دي، فمفيش جدول.",
+    },
+    "report.location_title": {"en": "Where is the damage?", "ar": "مكان الضرر"},
+    "report.location_hint": {
+        "en": "Tap the spot on the map where the damage is. That tap is how the report gets its location.",
+        "ar": "دوس على مكان الضرر على الخريطة. الدوسة دي هي اللي بتحدد مكان البلاغ.",
+    },
+    "report.pick_hint": {
+        "en": "The pin stays where you tapped. Tap again to move it.",
+        "ar": "الدبوس بيفضل مكان ما دوست. دوس تاني لو عايز تغيّره.",
+    },
+    "geo.button": {"en": "Use my location", "ar": "استخدم موقعي"},
+    "geo.hint": {
+        "en": "The browser will ask for permission. You can also tap the map.",
+        "ar": "المتصفح هيسألك على الإذن. وينفع كمان تدوس على الخريطة.",
+    },
+    "geo.set": {
+        "en": "Location taken from your device, accurate to about {metres} m. Tap the map to adjust it.",
+        "ar": "المكان اتاخد من جهازك، بدقة حوالي {metres} متر. دوس على الخريطة لو عايز تعدّله.",
+    },
+    "geo.error.denied": {
+        "en": "Your browser did not allow location access. Tap the map to set the location.",
+        "ar": "المتصفح مش سامح بالوصول للمكان. دوس على الخريطة عشان تحدد المكان.",
+    },
+    "geo.error.unavailable": {
+        "en": "The browser could not get a location fix. Tap the map to set the location.",
+        "ar": "المتصفح مقدرش يجيب مكانك. دوس على الخريطة عشان تحدد المكان.",
+    },
+    "geo.error.timeout": {
+        "en": "Getting the location took too long. Tap the map to set the location.",
+        "ar": "جلب المكان خد وقت طويل. دوس على الخريطة عشان تحدد المكان.",
+    },
+    "geo.error.unsupported": {
+        "en": "This browser does not offer a location. Tap the map to set the location.",
+        "ar": "المتصفح ده مش بيدعم تحديد المكان. دوس على الخريطة عشان تحدد المكان.",
+    },
+    "report.comment_label": {
+        "en": "Anything the specialist should know? (optional)",
+        "ar": "في حاجة المختص لازم يعرفها؟ (اختياري)",
+    },
+    "report.comment_placeholder": {
+        "en": "How bad is it? In a driving lane, next to a school, getting worse?",
+        "ar": "الضرر قد إيه؟ في حارة العربية، ولا جنب مدرسة، ولا بيتدهور؟",
+    },
+    "report.pick_required_hint": {
+        "en": "Tap the map above to set the location before you send.",
+        "ar": "دوس على الخريطة اللي فوق عشان تحدد المكان قبل ما تبعت.",
+    },
+    "report.location_required": {
+        "en": "The report needs a location: tap the spot on the map where the damage is, then send.",
+        "ar": "البلاغ محتاج مكان: دوس على مكان الضرر على الخريطة، وبعدين ابعت.",
+    },
+    "report.lat_label": {"en": "Latitude", "ar": "خط العرض (latitude)"},
+    "report.lon_label": {"en": "Longitude", "ar": "خط الطول (longitude)"},
+    "report.location_example": {
+        "en": "Cairo example: 30.0444 and 31.2357. Arabic-Indic digits like ٣٠٫٠٤ work too.",
+        "ar": "مثال من القاهرة: 30.0444 و31.2357. وينفع كمان تكتب بالأرقام العربية زي ٣٠٫٠٤.",
+    },
+    "report.location_howto": {
+        "en": "Drag and zoom the map first if the street is hard to find.",
+        "ar": "اسحب الخريطة وكبّرها الأول لو الشارع مش سهل تلاقيه.",
+    },
+    "report.submit": {"en": "Report", "ar": "بلّغ"},
+    "report.saved": {"en": "Report saved. ID: {id}", "ar": "البلاغ اتحفظ. رقمه: {id}"},
+    "report.saved_at": {
+        "en": "Recorded at {time} Cairo time",
+        "ar": "وقت التسجيل: {time} بتوقيت القاهرة",
+    },
+    "report.thanks": {
+        "en": "Thank you. Your report is saved and the specialists will see it.",
+        "ar": "شكراً لبلاغك. تم تسجيل البلاغ والمختصين هيشوفوه.",
+    },
+    "report.save_failed": {
+        "en": "We could not save the report: {problem}",
+        "ar": "مقدرناش نحفظ البلاغ: {problem}",
+    },
+    "report.duplicate_warning": {
+        "en": "There is a report {distance} m away with the same damage type (report {id}). Is it the same defect or a new one? Both reports are kept for review; nothing is deleted or merged automatically.",
+        "ar": "فيه بلاغ تاني على بعد {distance} متر من المكان ده وبنفس نوع الضرر (بلاغ {id}). ده نفس الضرر ولا ضرر جديد؟ سايبين البلاغين زي ما هما للمراجعة، ومش بنحذف ولا بندمج حاجة أوتوماتيك.",
+    },
+    "report.dup.nearby": {"en": "Nearby report", "ar": "بلاغ قريب"},
+    "report.dup.distance": {"en": "Distance (m)", "ar": "المسافة (متر)"},
+    "report.dup.same_type": {"en": "Same type", "ar": "نفس النوع"},
+    "report.dup.recorded": {"en": "Recorded", "ar": "تاريخه"},
+    "report.no_duplicate": {
+        "en": "No nearby report has the same damage type. Saved as a new report.",
+        "ar": "مفيش بلاغ قريب بنفس نوع الضرر. البلاغ اتحفظ كبلاغ جديد.",
+    },
+    "report.on_map": {
+        "en": "This report is now on the Specialists page in the sidebar.",
+        "ar": "البلاغ ظاهر دلوقتي على لوحة المختصين في القائمة الجانبية.",
+    },
+    "report.new": {"en": "New report", "ar": "بلاغ جديد"},
+    # --- specialists page -----------------------------------------------
+    "spec.gate_title": {"en": "Access code needed", "ar": "محتاج كود الدخول"},
+    "spec.gate_hint": {
+        "en": "This page is for the road-maintenance team. Enter the access code to see the reports.",
+        "ar": "الصفحة دي لفريق صيانة الطرق. اكتب كود الدخول عشان تشوف البلاغات.",
+    },
+    "spec.gate_label": {"en": "Access code", "ar": "كود الدخول"},
+    "spec.gate_button": {"en": "Open the map", "ar": "افتح الخريطة"},
+    "spec.gate_wrong": {
+        "en": "That code is not right. Try again.",
+        "ar": "الكود مش صح. جرّب تاني.",
+    },
+    "spec.title": {"en": "Specialists", "ar": "لوحة المختصين"},
+    "spec.load_error": {
+        "en": "We could not read the saved reports: {problem}",
+        "ar": "مقدرناش نقرا البلاغات: {problem}",
+    },
+    "spec.empty": {
+        "en": "No reports saved yet. A new report shows up here on the map right away.",
+        "ar": "لسه مفيش بلاغات محفوظة. أي بلاغ جديد هيظهر هنا على الخريطة على طول.",
+    },
+    "spec.metric.total": {"en": "Reports", "ar": "عدد البلاغات"},
+    "spec.metric.duplicates": {"en": "Possible duplicates", "ar": "تكرار محتمل"},
+    "spec.metric.latest": {"en": "Latest report", "ar": "آخر بلاغ"},
+    "spec.eyebrow": {"en": "Specialists view", "ar": "شاشة المختصين"},
+    "spec.lede": {
+        "en": "Every report the public has filed, on one map. Nearby reports of the same damage type are flagged for a human decision; nothing is merged or deleted automatically.",
+        "ar": "كل بلاغات المواطنين على خريطة واحدة. أي بلاغين قريبين من بعض وبنفس نوع الضرر بيتحط عليهم علامة عشان حد يراجعهم، ومفيش دمج ولا حذف أوتوماتيك.",
+    },
+    "spec.metric.today": {"en": "Reports today", "ar": "بلاغات النهارده"},
+    "spec.breakdown_title": {"en": "Reports by damage type", "ar": "البلاغات حسب نوع الضرر"},
+    "spec.breakdown_side": {"en": "{n} reports", "ar": "{n} بلاغ"},
+    "spec.breakdown_note": {
+        "en": "A report can list more than one damage type, so these add up to more than the number of reports.",
+        "ar": "البلاغ الواحد ممكن يكون فيه أكتر من نوع ضرر، فالمجموع هنا بيزيد عن عدد البلاغات.",
+    },
+    "spec.breakdown_empty": {
+        "en": "No damage type has been recorded yet.",
+        "ar": "لسه مفيش أنواع ضرر اتسجلت.",
+    },
+    "spec.map_side": {
+        "en": "Tap a pin for the photo and the details",
+        "ar": "دوس على أي علامة تشوف الصورة والتفاصيل",
+    },
+    "spec.empty_title": {"en": "No reports yet", "ar": "لسه مفيش بلاغات"},
+    "spec.empty_body": {
+        "en": "As soon as someone reports damage it appears on this map. Nothing is waiting for review right now.",
+        "ar": "أول ما حد يبلّغ عن ضرر هيظهر هنا على الخريطة. مفيش حاجة مستنية مراجعة دلوقتي.",
+    },
+    "spec.empty_cta": {"en": "Open the report page", "ar": "افتح صفحة البلاغ"},
+    "spec.map_title": {"en": "Report map", "ar": "خريطة البلاغات"},
+    "spec.demo_note": {
+        "en": "Demo data: these reports sit in a temporary store and are cleared when the app restarts.",
+        "ar": "بيانات تجريبية: البلاغات دي متخزنة مؤقتًا وبتتمسح لما التطبيق يعيد التشغيل.",
+    },
+    "spec.storage_note": {
+        "en": "SQLite storage is local: reports survive closing and reopening the app on your machine. On the hosted demo, a server restart starts from an empty disk.",
+        "ar": "التخزين هنا SQLite على الجهاز: البلاغات بتفضل موجودة لو قفلت التطبيق وفتحته تاني. أما في النسخة المنشورة على النت، أي إعادة تشغيل للسيرفر بتبدأ من قرص فاضي.",
+    },
+    "spec.table_title": {"en": "All reports", "ar": "كل البلاغات"},
+    "spec.table.id": {"en": "Report ID", "ar": "رقم البلاغ"},
+    "spec.table.date": {"en": "Date (Cairo)", "ar": "التاريخ (القاهرة)"},
+    "spec.table.type": {"en": "Damage type", "ar": "نوع الضرر"},
+    "spec.table.location": {"en": "Location", "ar": "الموقع"},
+    "spec.table.duplicate": {"en": "Duplicate", "ar": "تكرار"},
+    "spec.table.comment": {"en": "Citizen note", "ar": "ملاحظة المواطن"},
+    "spec.channels_expander": {
+        "en": "Specialist notifications: what is on right now?",
+        "ar": "إشعارات المختصين — إيه اللي شغّال دلوقتي؟",
+    },
+    "spec.channels_caption": {
+        "en": "Channels and contacts are set in config.py; tokens and the email password come from .streamlit/secrets.toml. Default: the specialists' dashboard only, with no setup.",
+        "ar": "أي قناة أو إيميل بيتظبط من config.py، والتوكنات وباسورد الإيميل من .streamlit/secrets.toml. ولو مظبطتش حاجة، البلاغات بتظهر على لوحة المختصين وبس.",
+    },
+    "spec.channels.channel": {"en": "Channel", "ar": "القناة"},
+    "spec.channels.on": {"en": "On", "ar": "شغالة"},
+    "spec.channels.ready": {"en": "Ready", "ar": "جاهزة"},
+    "spec.channels.note": {"en": "Note", "ar": "ملاحظة"},
+    # --- channels -------------------------------------------------------
+    "channel.dashboard": {"en": "Dashboard", "ar": "لوحة المختصين"},
+    "channel.telegram": {"en": "Telegram", "ar": "تيليجرام"},
+    "channel.email": {"en": "Email", "ar": "إيميل"},
+    "channel.problem.off": {"en": "Off", "ar": "مقفول"},
+    "channel.problem.missing_token": {
+        "en": "On, but the bot token is missing",
+        "ar": "شغّال بس التوكن بتاع البوت ناقص",
+    },
+    "channel.problem.missing_chat": {
+        "en": "On, but no chat id",
+        "ar": "شغّال بس مفيش رقم المحادثة (chat id)",
+    },
+    "channel.problem.missing_smtp": {
+        "en": "On, but the SMTP settings are missing",
+        "ar": "شغّال بس بيانات SMTP ناقصة",
+    },
+    "channel.problem.missing_recipient": {
+        "en": "On, but no specialist email address",
+        "ar": "شغّال بس مفيش إيميل للمختص",
+    },
+    "channel.problem.ready": {"en": "Ready", "ar": "تمام"},
+    # --- errors ---------------------------------------------------------
+    "error.latitude.missing": {"en": "Enter the latitude.", "ar": "اكتب خط العرض (latitude)."},
+    "error.latitude.not_number": {
+        "en": "Latitude must be a number, like 30.0444.",
+        "ar": "خط العرض لازم يكون رقم زي 30.0444.",
+    },
+    "error.latitude.out_of_range": {
+        "en": "Latitude must be between -90 and 90.",
+        "ar": "خط العرض لازم يكون بين -90 و 90.",
+    },
+    "error.longitude.missing": {"en": "Enter the longitude.", "ar": "اكتب خط الطول (longitude)."},
+    "error.longitude.not_number": {
+        "en": "Longitude must be a number, like 31.2357.",
+        "ar": "خط الطول لازم يكون رقم زي 31.2357.",
+    },
+    "error.longitude.out_of_range": {
+        "en": "Longitude must be between -180 and 180.",
+        "ar": "خط الطول لازم يكون بين -180 و 180.",
+    },
+    "error.image": {
+        "en": "That file is not a readable JPEG or PNG image. Try another photo.",
+        "ar": "الملف ده مش صورة JPEG أو PNG مقروءة. جرّب صورة تانية من الموبايل أو الكاميرا.",
+    },
+    "error.model": {
+        "en": "The detector could not start on this server. That is a setup problem on our side, not a problem with your photo. Please try again in a few minutes.",
+        "ar": "الكشف مش قادر يشتغل على السيرفر دلوقتي. المشكلة عندنا إحنا مش في صورتك، فجرّب تاني بعد شوية.",
+    },
+    "error.model_download": {
+        "en": "We could not download the detection model. Try again shortly, or download the weights into models/ by hand. ({problem})",
+        "ar": "مقدرناش ننزّل موديل الكشف. جرّب تاني بعد شوية، أو نزّله بإيدك في مجلد models/. ({problem})",
+    },
+    "error.detection": {
+        "en": "Something went wrong during detection: {problem}",
+        "ar": "حصلت مشكلة وإحنا بندوّر على الضرر: {problem}",
+    },
+    "error.storage_missing": {
+        "en": "database.py is not in the repo.",
+        "ar": "database.py مش موجود في الريبو.",
+    },
+    # --- notifications --------------------------------------------------
+    "notify.dashboard_detail": {
+        "en": "The report is on the specialists' map.",
+        "ar": "البلاغ ظاهر على خريطة المختصين.",
+    },
+    "notify.summary_prefix": {"en": "Notified", "ar": "الإشعار"},
+    "notify.summary_prepared": {"en": "Prepared", "ar": "اتجهّز"},
+    "notify.off": {"en": "Off in config.py.", "ar": "مقفول في config.py."},
+    "notify.sent_chats": {
+        "en": "Sent to {count} chat(s).",
+        "ar": "اتبعت لـ {count} محادثة.",
+    },
+    "notify.sent_chats_partial": {
+        "en": "Sent to {count}; failed: {problems}",
+        "ar": "اتبعت لـ {count}، وفشل: {problems}",
+    },
+    "notify.no_chat": {"en": "No chat id.", "ar": "مفيش chat id."},
+    "notify.sent_recipients": {
+        "en": "Sent to {count} recipient(s).",
+        "ar": "اتبعت لـ {count} مستلم.",
+    },
+    "notify.sent_recipients_partial": {
+        "en": "Sent to {count}; failed: {problems}",
+        "ar": "اتبعت لـ {count}، وفشل: {problems}",
+    },
+    "notify.no_recipient": {"en": "No recipient.", "ar": "مفيش مستلم."},
+    "notify.unexpected": {"en": "Unexpected error: {problem}", "ar": "حصل خطأ غير متوقع: {problem}"},
+    "notify.unexpected_label": {"en": "Notifications", "ar": "الإشعارات"},
+    "map.layer.imagery": {"en": "Satellite", "ar": "صور الأقمار الصناعية"},
+    "map.layer.street": {"en": "Street map", "ar": "خريطة الشوارع"},
+    "notify.msg_types": {
+        "en": "Damage types: {items}",
+        "ar": "أنواع الضرر: {items}",
+    },
+    "notify.msg_link": {
+        "en": "Specialists page: {url}",
+        "ar": "صفحة المختصين: {url}",
+    },
+    "notify.spec.title": {
+        "en": "Notification prepared for {count} specialists",
+        "ar": "الإشعار اتجهّز لـ {count} مختص",
+    },
+    "notify.spec.title_one": {
+        "en": "Notification prepared for one specialist",
+        "ar": "الإشعار اتجهّز لمختص واحد",
+    },
+    "notify.spec.none": {
+        "en": "No specialist contacts are set yet, so the notice has nowhere to go.",
+        "ar": "مفيش مختصين متسجلين لسه، فالإشعار مالوش مستلم.",
+    },
+    "notify.spec.recipients": {
+        "en": "To: {names}",
+        "ar": "المستلمين: {names}",
+    },
+    "notify.spec.smtp": {
+        "en": "Mail server configured",
+        "ar": "سيرفر البريد متظبط",
+    },
+    "notify.spec.simulation": {
+        "en": "Simulation mode, no mail server configured. Nothing leaves the app.",
+        "ar": "وضع المحاكاة، مفيش سيرفر بريد متظبط. مفيش حاجة بتطلع بره التطبيق.",
+    },
+    "notify.spec.subject": {
+        "en": "Subject: {subject}",
+        "ar": "الموضوع: {subject}",
+    },
+    "notify.spec.body": {
+        "en": "Message",
+        "ar": "نص الرسالة",
+    },
+    "notify.spec.card_title": {
+        "en": "Specialist notification",
+        "ar": "إشعار المختصين",
+    },
+    "spec.notice_title": {
+        "en": "Latest report notification",
+        "ar": "إشعار آخر بلاغ",
+    },
+    "notify.msg_title": {"en": "New Matab report: {id}", "ar": "بلاغ جديد على مطب — رقم {id}"},
+    "notify.msg_type": {"en": "Damage type: {labels}", "ar": "نوع الضرر: {labels}"},
+    "notify.msg_location": {"en": "Location: {location}", "ar": "الموقع: {location}"},
+    "notify.msg_time": {"en": "Recorded: {time}", "ar": "التاريخ: {time}"},
+    "notify.msg_comment": {"en": "Note from the citizen: {comment}", "ar": "ملاحظة من المواطن: {comment}"},
+    "notify.msg_duplicate": {
+        "en": "Note: a nearby report has the same damage type and needs human review.",
+        "ar": "تنبيه: فيه بلاغ قريب بنفس النوع، محتاج مراجعة بشرية.",
+    },
+    # --- the detection verdict sentence ---------------------------------
+    "summary.found": {"en": "We found {items}", "ar": "لقينا {items}"},
+    "summary.worst": {
+        "en": ", worst one {position} ({confidence}% confidence).",
+        "ar": "، أشدهم {position} (ثقة {confidence}%).",
+    },
+    "summary.only": {
+        "en": ", it is {position} ({confidence}% confidence).",
+        "ar": "، وهي {position} (ثقة {confidence}%).",
+    },
+    "summary.end": {"en": ".", "ar": "."},
+    "summary.nothing": {
+        "en": "No clear damage in this photo. Try a sharper photo or a different angle.",
+        "ar": "مفيش ضرر واضح في الصورة دي. جرّب صورة أوضح أو من زاوية تانية.",
+    },
+    "list.join2": {"en": "{a} and {b}", "ar": "{a} و{b}"},
+    "list.join_last": {"en": " and ", "ar": " و"},
+    "list.separator": {"en": ", ", "ar": "، "},
+    # --- damage families (counted nouns) --------------------------------
+    "family.D00.one": {"en": "{n} longitudinal crack", "ar": "شرخ طولي"},
+    "family.D00.two": {"en": "{n} longitudinal cracks", "ar": "شرخين طوليين"},
+    "family.D00.few": {"en": "{n} longitudinal cracks", "ar": "{n} شروخ طولية"},
+    "family.D00.many": {"en": "{n} longitudinal cracks", "ar": "{n} شرخ طولي"},
+    "family.D00.other": {"en": "{n} longitudinal cracks", "ar": "{n} شرخ طولي"},
+    "family.D10.one": {"en": "{n} transverse crack", "ar": "شرخ عرضي"},
+    "family.D10.two": {"en": "{n} transverse cracks", "ar": "شرخين عرضيين"},
+    "family.D10.few": {"en": "{n} transverse cracks", "ar": "{n} شروخ عرضية"},
+    "family.D10.many": {"en": "{n} transverse cracks", "ar": "{n} شرخ عرضي"},
+    "family.D10.other": {"en": "{n} transverse cracks", "ar": "{n} شرخ عرضي"},
+    "family.D20.one": {"en": "{n} alligator crack", "ar": "تشقق شبكي"},
+    "family.D20.two": {"en": "{n} alligator cracks", "ar": "تشققين شبكيين"},
+    "family.D20.few": {"en": "{n} alligator cracks", "ar": "{n} تشققات شبكية"},
+    "family.D20.many": {"en": "{n} alligator cracks", "ar": "{n} تشقق شبكي"},
+    "family.D20.other": {"en": "{n} alligator cracks", "ar": "{n} تشقق شبكي"},
+    "family.D40.one": {"en": "{n} pothole", "ar": "حفرة"},
+    "family.D40.two": {"en": "{n} potholes", "ar": "حفرتين"},
+    "family.D40.few": {"en": "{n} potholes", "ar": "{n} حفر"},
+    "family.D40.many": {"en": "{n} potholes", "ar": "{n} حفرة"},
+    "family.D40.other": {"en": "{n} potholes", "ar": "{n} حفرة"},
+    "family.unknown.one": {"en": "{n} defect", "ar": "ضرر"},
+    "family.unknown.two": {"en": "{n} defects", "ar": "ضررين"},
+    "family.unknown.few": {"en": "{n} defects", "ar": "{n} أضرار"},
+    "family.unknown.many": {"en": "{n} defects", "ar": "{n} ضرر"},
+    "family.unknown.other": {"en": "{n} defects", "ar": "{n} ضرر"},
+    # --- positions ------------------------------------------------------
+    "pos.center": {"en": "in the middle of the photo", "ar": "في نص الصورة"},
+    "pos.top": {"en": "in the upper part of the photo", "ar": "في أعلى الصورة"},
+    "pos.bottom": {"en": "in the lower part of the photo", "ar": "في أسفل الصورة"},
+    "pos.left": {"en": "on the left of the photo", "ar": "على يسار الصورة"},
+    "pos.right": {"en": "on the right of the photo", "ar": "على يمين الصورة"},
+    "pos.top_left": {"en": "in the upper left of the photo", "ar": "في أعلى الصورة ناحية اليسار"},
+    "pos.top_right": {"en": "in the upper right of the photo", "ar": "في أعلى الصورة ناحية اليمين"},
+    "pos.bottom_left": {
+        "en": "in the lower left of the photo",
+        "ar": "في أسفل الصورة ناحية اليسار",
+    },
+    "pos.bottom_right": {
+        "en": "in the lower right of the photo",
+        "ar": "في أسفل الصورة ناحية اليمين",
+    },
+    "pos.unknown": {"en": "in the photo", "ar": "في الصورة"},
+    # Two-word forms for the table column, so it never needs a wide column.
+    "pos.short.center": {"en": "center", "ar": "النص"},
+    "pos.short.top": {"en": "top", "ar": "فوق"},
+    "pos.short.bottom": {"en": "bottom", "ar": "تحت"},
+    "pos.short.left": {"en": "left", "ar": "شمال"},
+    "pos.short.right": {"en": "right", "ar": "يمين"},
+    "pos.short.top_left": {"en": "top left", "ar": "فوق شمال"},
+    "pos.short.top_right": {"en": "top right", "ar": "فوق يمين"},
+    "pos.short.bottom_left": {"en": "bottom left", "ar": "تحت شمال"},
+    "pos.short.bottom_right": {"en": "bottom right", "ar": "تحت يمين"},
+    # --- damage type names (families, for the board breakdown) ----------
+    "type.D00": {"en": "Longitudinal cracks", "ar": "شروخ طولية"},
+    "type.D10": {"en": "Transverse cracks", "ar": "شروخ عرضية"},
+    "type.D20": {"en": "Alligator cracks", "ar": "تشققات شبكية"},
+    "type.D40": {"en": "Potholes", "ar": "حفر"},
+    "type.unknown": {"en": "Other damage", "ar": "أضرار تانية"},
+    # --- map popups -----------------------------------------------------
+    "map.popup.report": {"en": "Report", "ar": "بلاغ"},
+    "map.popup.type": {"en": "Damage type", "ar": "النوع"},
+    "map.popup.confidence": {"en": "Confidence", "ar": "الثقة"},
+    "map.popup.date": {"en": "Date", "ar": "التاريخ"},
+    "map.popup.location": {"en": "Location", "ar": "الموقع"},
+    "map.popup.comment": {"en": "Note from the citizen", "ar": "ملاحظة من المواطن"},
+    "map.popup.duplicate": {
+        "en": "Flagged as a possible duplicate",
+        "ar": "متعلّم عليها كتكرار محتمل",
+    },
+    "map.popup.open_maps": {"en": "Open in Google Maps", "ar": "افتح في خرائط جوجل"},
+    "map.tooltip": {"en": "Report {id}", "ar": "بلاغ {id}"},
+}
+
+_PLACEHOLDER = re.compile(r"\{(\w+)\}")
+
+
+def language_name(code: str) -> str:
+    return LANGUAGES.get(code, LANGUAGES[DEFAULT_LANGUAGE])
+
+
+def is_rtl(lang: str) -> bool:
+    return lang in RTL_LANGUAGES
+
+
+def t(key: str, lang: str = DEFAULT_LANGUAGE, **kwargs: Any) -> str:
+    """Look up one string. Falls back to English, then to the key itself."""
+    entry = STRINGS.get(key)
+    if entry is None:
+        return key
+    text = entry.get(lang) or entry.get(DEFAULT_LANGUAGE) or ""
+    if kwargs:
+        text = text.format(**kwargs)
+    return text
+
+
+def missing_keys() -> list[str]:
+    """Keys without a non-empty string in every language."""
+    return sorted(
+        key
+        for key, entry in STRINGS.items()
+        if any(not str(entry.get(lang, "")).strip() for lang in LANGUAGES)
+    )
+
+
+def placeholder_mismatches() -> dict[str, dict[str, list[str]]]:
+    """Keys whose {placeholders} differ between languages.
+
+    Arabic counted nouns (``family.*``) intentionally drop the numeral for one
+    and two, so those prefixes are excluded.
+    """
+    problems: dict[str, dict[str, list[str]]] = {}
+    for key, entry in STRINGS.items():
+        if key.startswith(NUMERAL_FREE_PREFIXES):
+            continue
+        sets = {lang: set(_PLACEHOLDER.findall(entry.get(lang, ""))) for lang in LANGUAGES}
+        baseline = sets[DEFAULT_LANGUAGE]
+        if any(other != baseline for other in sets.values()):
+            problems[key] = {lang: sorted(names) for lang, names in sets.items()}
+    return problems
+
+
+def untranslated_keys() -> list[str]:
+    """Keys where the Arabic text is identical to the English text."""
+    return sorted(
+        key
+        for key, entry in STRINGS.items()
+        if entry.get("ar") and entry.get("ar") == entry.get("en")
+        and key not in {"summary.end", "list.separator"}
+    )
