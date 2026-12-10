@@ -4,7 +4,16 @@ Reports follow the Matabb README shape: ``id``, ``created_at``, ``image_path``,
 ``detections`` (each with ``class``, ``confidence``, and ``bbox``),
 ``latitude``, ``longitude``, ``location_source``, and
 ``possible_duplicate_of``. Detector output's ``class_name`` field is supported only through
-``adapt_detector_report`` below.
+``adapt_detector_report`` below. The dashboard/database shape is also supported
+through that explicit adapter: ``report_id`` maps to ``id``, ``timestamp`` maps
+to ``created_at``, and each detection's ``class_name`` maps to ``class``.
+
+Call ``find_possible_duplicates(new_report, get_all_reports())`` with the
+database's returned dictionaries. Results use ``report_id``, ``distance_meters``,
+``matched_damage_types``, and ``reason``; optional ``timestamp`` and
+``image_path`` are carried through. A report without a valid persisted ID is
+not returned as a possible match. Use ``adapt_duplicate_match_for_dashboard``
+when a caller specifically expects the dashboard's ``shared_families`` key.
 
 The default duplicate radius is 25 metres. This is an MVP screening threshold,
 not proof that two reports describe one defect. GPS error, road geometry,
@@ -42,15 +51,23 @@ def _get_first_value(data: Dict[str, Any], keys: Tuple[str, ...]) -> Any:
 
 
 def adapt_detector_report(report: Dict[str, Any]) -> Dict[str, Any]:
-    """Adapt detector ``class_name`` values to the agreed detection ``class``.
+    """Explicitly adapt stored dashboard fields to the map/duplicate schema.
 
-    This is the only supported field-name alternative. All other report fields
-    use their canonical names. The input report and nested detection records
-    are copied, never mutated.
+    ``report_id`` and ``timestamp`` are copied verbatim to ``id`` and
+    ``created_at`` only when their canonical counterparts are absent or empty.
+    Detection ``class_name`` is copied verbatim to ``class`` only when ``class``
+    is absent. No ID or timestamp is generated. The input report and nested
+    detections are copied, never mutated.
     """
     if not isinstance(report, dict):
         return {}
     adapted = dict(report)
+    report_id = _get_first_value(report, (REPORT_ID_FIELD, "report_id"))
+    if report_id is not None:
+        adapted[REPORT_ID_FIELD] = report_id
+    timestamp = _get_first_value(report, ("created_at", "timestamp"))
+    if timestamp is not None:
+        adapted["created_at"] = timestamp
     detections = report.get(DETECTIONS_FIELD)
     if isinstance(detections, (list, tuple)):
         normalized = []
@@ -142,13 +159,48 @@ def _validate_threshold(value: Any) -> float:
     return threshold
 
 
-def _report_id(value: Any, index: int) -> Any:
-    """Keep scalar schema IDs; replace missing or mutable values deterministically."""
-    if isinstance(value, (str, int)) and not isinstance(value, bool):
-        return value
-    if value is not None:
-        return str(value)
-    return f"index_{index}"
+def _valid_report_id(value: Any) -> bool:
+    """Accept persisted scalar IDs without trimming, coercing, or synthesizing."""
+    if isinstance(value, bool) or value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    return isinstance(value, int)
+
+
+def _dashboard_families(labels: Iterable[str]) -> List[str]:
+    """Map detector labels to the D00/D10/D20/D40 keys used by the dashboard."""
+    families = set()
+    for label in labels:
+        upper = label.strip().upper()
+        for family in ("D00", "D10", "D20", "D40"):
+            if upper == family or upper.startswith(family + "-") or upper.startswith(family + "_"):
+                families.add(family)
+                break
+    return sorted(families)
+
+
+def adapt_duplicate_match_for_dashboard(match: Dict[str, Any]) -> Dict[str, Any]:
+    """Adapt this module's match result to the dashboard's existing key names.
+
+    The stable module contract remains ``report_id`` / ``matched_damage_types``.
+    This adapter maps the shared categories to the dashboard's ``shared_families``
+    field and passes through available timestamp/image metadata.
+    """
+    if not isinstance(match, dict):
+        return {}
+    damage_types = match.get("matched_damage_types", [])
+    if not isinstance(damage_types, (list, tuple, set)):
+        damage_types = []
+    adapted = {
+        "report_id": match.get("report_id"),
+        "distance_meters": match.get("distance_meters"),
+        "shared_families": _dashboard_families(damage_types),
+    }
+    for key in ("timestamp", "image_path"):
+        if key in match:
+            adapted[key] = match[key]
+    return adapted
 
 
 def find_possible_duplicates(
@@ -165,6 +217,7 @@ def find_possible_duplicates(
     will state that no category match was required.
     """
     threshold = _validate_threshold(threshold_meters)
+    new_report = adapt_detector_report(new_report)
     new_coordinates = get_valid_coordinates(new_report)
     if new_coordinates is None or existing_reports is None:
         return []
@@ -174,8 +227,13 @@ def find_possible_duplicates(
     for index, existing in enumerate(existing_reports):
         if not isinstance(existing, dict):
             continue
+        existing = adapt_detector_report(existing)
         existing_coordinates = get_valid_coordinates(existing)
         if existing_coordinates is None:
+            continue
+
+        existing_id = existing.get(REPORT_ID_FIELD)
+        if not _valid_report_id(existing_id):
             continue
 
         distance = haversine_distance_meters(
@@ -192,7 +250,6 @@ def find_possible_duplicates(
         if require_same_damage_type and not shared_types:
             continue
 
-        existing_id = _report_id(existing.get(REPORT_ID_FIELD), index)
         reason = (
             "nearby and matching damage category"
             if shared_types
@@ -203,10 +260,12 @@ def find_possible_duplicates(
                 distance,
                 index,
                 {
-                    "id": existing_id,
+                    "report_id": existing_id,
                     "distance_meters": round(distance, 2),
                     "matched_damage_types": shared_types,
                     "reason": reason,
+                    "timestamp": existing.get("created_at"),
+                    "image_path": existing.get("image_path"),
                 },
             )
         )

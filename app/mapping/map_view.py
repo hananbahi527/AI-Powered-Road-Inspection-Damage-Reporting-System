@@ -1,9 +1,13 @@
 """Folium map rendering for the canonical Matabb report schema.
 
 Pass a list of reports or a zero-argument report loader such as the shared
-repository's ``get_all_reports`` function. The loader is called every time the
-map is built, so an application rerun can show newly saved records without
-hard-coded map data.
+repository's ``get_all_reports`` function. Dashboard records using
+``report_id``/``timestamp`` and detections using ``class_name`` are explicitly
+adapted to this module's ``id``/``created_at``/``class`` names. For example:
+``build_damage_map(get_all_reports)``. The loader is called every time the map
+is built, so an application rerun can show newly saved records without
+hard-coded map data. Missing persisted IDs are displayed as ``N/A``; the map
+does not invent IDs.
 
 Esri World Street Map and World Imagery tiles are used with provider credit in
 the visible Leaflet attribution control. The services are subject to Esri's
@@ -148,6 +152,20 @@ def _safe_text(value: Any, fallback: str = "N/A") -> str:
         return escape(fallback, quote=True)
 
 
+def _report_id_value(value: Any) -> str:
+    """Return a real scalar ID as text or N/A; never manufacture an ID."""
+    if isinstance(value, bool) or value is None:
+        return "N/A"
+    if isinstance(value, str):
+        return value if value.strip() else "N/A"
+    if isinstance(value, int):
+        try:
+            return str(value)
+        except (ValueError, OverflowError):
+            return "N/A"
+    return "N/A"
+
+
 def _resolve_reports(
     reports: Optional[Union[Iterable[Dict[str, Any]], Callable[[], Iterable[Dict[str, Any]]]]]
 ) -> Iterable[Dict[str, Any]]:
@@ -206,9 +224,10 @@ def build_damage_map(
     ).add_to(map_object)
 
     marker_container = _map_markers(map_object, use_cluster)
-    for index, (report, latitude, longitude) in enumerate(valid_points, start=1):
+    for report, latitude, longitude in valid_points:
         report_id = report.get("id")
-        report_id_text = _safe_text(report_id if report_id is not None else f"#{index}")
+        report_id_value = _report_id_value(report_id)
+        report_id_text = _safe_text(report_id_value)
         damage_text, marker_color = _format_damage_text(report)
         safe_damage_text = _safe_text(damage_text)
         created_at_text = _safe_text(report.get("created_at"))
@@ -232,9 +251,7 @@ def build_damage_map(
             <a href="{google_maps_url}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
         </div>
         """
-        tooltip_text = _safe_text(
-            f"Report {report_id if report_id is not None else f'#{index}'} - {damage_text}"
-        )
+        tooltip_text = _safe_text(f"Report {report_id_value} - {damage_text}")
         folium.Marker(
             location=[latitude, longitude],
             popup=folium.Popup(popup_html, max_width=320),
