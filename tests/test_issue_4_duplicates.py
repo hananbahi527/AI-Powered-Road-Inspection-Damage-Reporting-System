@@ -206,6 +206,16 @@ def test_existing_record_without_valid_persisted_id_is_not_returned(report_id):
     assert find_possible_duplicates(incoming, [existing]) == []
 
 
+def test_report_does_not_match_itself_but_keeps_other_same_location_reports():
+    incoming = report("same-record", 30.0, 31.0, "Pothole")
+    duplicate_copy = report("same-record", 30.0, 31.0, "Pothole")
+    separate_report = report("other-record", 30.0, 31.0, "Pothole")
+
+    matches = find_possible_duplicates(incoming, [duplicate_copy, separate_report])
+
+    assert [match["report_id"] for match in matches] == ["other-record"]
+
+
 def test_missing_optional_timestamp_and_image_are_not_invented():
     incoming = {
         "report_id": "new",
