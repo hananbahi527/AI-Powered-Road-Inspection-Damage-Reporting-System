@@ -221,7 +221,7 @@ def test_summary_names_the_worst_position_and_confidence():
     assert "worst one" in english
     assert "in the middle of the photo" in english
     assert "90% confidence" in english
-    assert "أخطرهم" in arabic
+    assert "أشدهم" in arabic
     assert "في نص الصورة" in arabic
     assert "90%" in arabic
 
