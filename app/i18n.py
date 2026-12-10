@@ -315,6 +315,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "notify.no_recipient": {"en": "No recipient.", "ar": "مفيش مستلم."},
     "notify.unexpected": {"en": "Unexpected error: {problem}", "ar": "حصل خطأ غير متوقع: {problem}"},
     "notify.unexpected_label": {"en": "Notifications", "ar": "الإشعارات"},
+    "map.layer.imagery": {"en": "Satellite", "ar": "صور الأقمار الصناعية"},
+    "map.layer.street": {"en": "Street map", "ar": "خريطة الشوارع"},
     "notify.msg_types": {
         "en": "Damage types: {items}",
         "ar": "أنواع الضرر: {items}",
