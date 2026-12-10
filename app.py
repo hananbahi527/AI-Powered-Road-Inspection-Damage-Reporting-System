@@ -276,6 +276,12 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 [data-testid="stExpander"] summary{ font-size:.88rem; font-weight:600; color:var(--mt-ink-2); }
 [data-testid="stDataFrame"]{ border:1px solid var(--mt-line-soft); border-radius:10px; overflow:hidden; }
 [data-testid="stIFrame"] iframe{ border-radius:12px; border:1px solid var(--mt-line-soft); }
+/* The location button is a component in its own frame: give it room above and
+   below instead of butting against the instruction text. */
+.st-key-location-card [data-testid="stCustomComponentV1"]{ margin:.85rem 0 .7rem; }
+/* The picker map must fill the card, never leave a dead strip beside it. */
+.st-key-location-card [data-testid="stIFrame"]{ width:100% !important; }
+.st-key-location-card [data-testid="stIFrame"] iframe{ width:100% !important; display:block; }
 
 /* --- the detection table (hand-built: no index, numbers aligned) --- */
 .mt-table{ width:100%; border-collapse:separate; border-spacing:0; font-size:.88rem; margin-top:.35rem; }
@@ -978,7 +984,11 @@ def _pick_map(lang: str = "en") -> tuple[float, float] | None:
             icon=folium.Icon(color="red", icon="info-sign"),
         ).add_to(pick_map)
     state = st_folium(
-        pick_map, height=300, key="pick_map", returned_objects=["last_clicked"]
+        pick_map,
+        height=340,
+        use_container_width=True,
+        key="pick_map",
+        returned_objects=["last_clicked"],
     )
     clicked = (state or {}).get("last_clicked") if isinstance(state, dict) else None
     if not isinstance(clicked, dict):
