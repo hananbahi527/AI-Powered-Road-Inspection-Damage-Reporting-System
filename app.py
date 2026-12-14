@@ -236,7 +236,8 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 
 /* --- cards --- */
 .st-key-upload-card, .st-key-result-card, .st-key-location-card, .st-key-saved-card,
-.st-key-map-card, .st-key-table-card, .st-key-breakdown-card, .st-key-empty-card{
+.st-key-map-card, .st-key-table-card, .st-key-breakdown-card, .st-key-empty-card,
+.st-key-defects-card{
   background:var(--mt-surface); border:1px solid var(--mt-line); border-radius:var(--mt-radius);
   padding:1.35rem 1.4rem 1.4rem; box-shadow:var(--mt-shadow); gap:.75rem !important;
 }
