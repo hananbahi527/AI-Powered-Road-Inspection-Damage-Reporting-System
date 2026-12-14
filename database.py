@@ -6,6 +6,20 @@ init_db() -> None
 create_report(report_data: dict) -> dict
 get_all_reports() -> list[dict]
 get_report(report_id: str) -> dict | None
+get_defects() -> list[dict]
+get_defect(defect_id: str) -> dict | None
+get_defect_events(defect_id: str) -> list[dict]
+apply_defect_transition(defect_id, to_status, note=..., evidence_path=...) -> dict
+
+Two tables carry the defect workflow next to ``reports``:
+
+* ``defects``: one row per physical piece of damage (a pothole, a crack).
+  Several reports point at one defect through ``reports.defect_id``.
+* ``defect_events``: every status change, with its time, note and the repair
+  photo that was offered as evidence.
+
+Grouping and the allowed status moves live in ``app/reporting/defects.py``;
+this module only stores the result. Nothing here merges or deletes a report.
 
 The schema is one ``reports`` table:
 
@@ -58,6 +72,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from app.reports import defects as defect_rules
+
 DB_PATH = Path(os.environ.get("MATAB_DB_PATH", Path(__file__).with_name("matab.db")))
 
 
@@ -78,6 +94,32 @@ CREATE TABLE IF NOT EXISTS reports (
 )
 """
 
+_DEFECT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS defects (
+    defect_id TEXT PRIMARY KEY,
+    damage_family TEXT NOT NULL,
+    latitude REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    longitude REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    status TEXT NOT NULL DEFAULT 'new',
+    evidence_path TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+)
+"""
+
+_DEFECT_EVENTS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS defect_events (
+    event_id TEXT PRIMARY KEY,
+    defect_id TEXT NOT NULL,
+    from_status TEXT,
+    to_status TEXT NOT NULL,
+    note TEXT,
+    evidence_path TEXT,
+    actor TEXT,
+    at TEXT NOT NULL
+)
+"""
+
 _COMMENT_LIMIT = 500
 
 
@@ -90,12 +132,22 @@ def _connect(db_path: str | os.PathLike[str] | None = None) -> sqlite3.Connectio
 
 
 def init_db(db_path: str | os.PathLike[str] | None = None) -> None:
-    """Create the reports table if needed; safe to call whenever the app starts."""
+    """Create or upgrade the schema; safe to call whenever the app starts.
+
+    Every step is additive: an older database keeps its reports and gains the
+    new column and tables, and reports saved before defects existed are given
+    a defect by ``_backfill_defects``.
+    """
     with closing(_connect(db_path)) as connection, connection:
         connection.execute(_SCHEMA)
         columns = {row["name"] for row in connection.execute("PRAGMA table_info(reports)")}
         if "comment" not in columns:  # databases created before the note existed
             connection.execute("ALTER TABLE reports ADD COLUMN comment TEXT")
+        if "defect_id" not in columns:  # databases created before defects existed
+            connection.execute("ALTER TABLE reports ADD COLUMN defect_id TEXT")
+        connection.execute(_DEFECT_SCHEMA)
+        connection.execute(_DEFECT_EVENTS_SCHEMA)
+        _backfill_defects(connection)
 
 
 def _coordinate(report: Mapping[str, Any], field: str, low: float, high: float) -> float:
@@ -206,6 +258,14 @@ def create_report(
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 values,
             )
+            defect_id = _assign_defect(
+                connection,
+                values[0],
+                json.loads(values[2]),
+                values[3],
+                values[4],
+                values[5],
+            )
     except sqlite3.IntegrityError as exc:
         if "reports.report_id" in str(exc) or "UNIQUE constraint failed" in str(exc):
             raise ReportValidationError(f"A report with ID {report_id!r} already exists.") from exc
@@ -216,6 +276,7 @@ def create_report(
         "detections": json.loads(values[2]), "latitude": values[3],
         "longitude": values[4], "timestamp": values[5],
         "is_duplicate": bool(values[6]), "comment": values[7],
+        "defect_id": defect_id,
     }
 
 
@@ -225,7 +286,7 @@ def get_all_reports(db_path: str | os.PathLike[str] | None = None) -> list[dict[
     with closing(_connect(db_path)) as connection:
         rows = connection.execute(
             "SELECT report_id, image_path, detections, latitude, longitude, timestamp, "
-            "is_duplicate, comment FROM reports ORDER BY timestamp DESC, report_id"
+            "is_duplicate, comment, defect_id FROM reports ORDER BY timestamp DESC, report_id"
         ).fetchall()
     return [_report_dict(row) for row in rows]
 
@@ -240,10 +301,172 @@ def get_report(
     with closing(_connect(db_path)) as connection:
         row = connection.execute(
             "SELECT report_id, image_path, detections, latitude, longitude, timestamp, "
-            "is_duplicate, comment FROM reports WHERE report_id = ?",
+            "is_duplicate, comment, defect_id FROM reports WHERE report_id = ?",
             (report_id,),
         ).fetchone()
     return _report_dict(row) if row is not None else None
+
+
+# --- defects -------------------------------------------------------------
+class DefectNotFoundError(KeyError):
+    """No defect with that ID is stored."""
+
+
+_DEFECT_SELECT = """
+SELECT d.defect_id, d.damage_family, d.latitude, d.longitude, d.status,
+       d.evidence_path, d.created_at, d.updated_at,
+       COUNT(r.report_id) AS report_count,
+       MIN(r.timestamp) AS first_report_at,
+       MAX(r.timestamp) AS last_report_at
+FROM defects d
+LEFT JOIN reports r ON r.defect_id = d.defect_id
+"""
+
+
+def _defect_rows(connection: sqlite3.Connection) -> list[dict[str, Any]]:
+    """The open/closed defect anchors, as the grouping rule expects them."""
+    rows = connection.execute(
+        "SELECT defect_id, damage_family, latitude, longitude, status FROM defects"
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def _assign_defect(
+    connection: sqlite3.Connection,
+    report_id: str,
+    detections: Any,
+    latitude: float,
+    longitude: float,
+    timestamp: str,
+) -> str | None:
+    """Attach one report to an open defect, creating the defect when needed.
+
+    A report that found no known damage family is left without a defect: there
+    is nothing to group. Returns the defect ID, or None in that case.
+    """
+    report = {"detections": detections, "latitude": latitude, "longitude": longitude}
+    family = defect_rules.report_family(report)
+    if family is None:
+        return None
+
+    defect_id = defect_rules.assign_defect(report, _defect_rows(connection))
+    if defect_id is None:
+        defect_id = str(uuid.uuid4())
+        connection.execute(
+            "INSERT INTO defects (defect_id, damage_family, latitude, longitude, status, "
+            "evidence_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (defect_id, family, latitude, longitude, "new", None, timestamp, timestamp),
+        )
+        connection.execute(
+            "INSERT INTO defect_events (event_id, defect_id, from_status, to_status, note, "
+            "evidence_path, actor, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (str(uuid.uuid4()), defect_id, None, "new", None, None, "system", timestamp),
+        )
+    connection.execute(
+        "UPDATE reports SET defect_id = ? WHERE report_id = ?", (defect_id, report_id)
+    )
+    return defect_id
+
+
+def _backfill_defects(connection: sqlite3.Connection) -> None:
+    """Give a defect to reports saved before defects existed.
+
+    Runs in report order, so the first report of a spot stays the anchor. A
+    report with no known damage class keeps ``defect_id`` NULL and is looked at
+    again on the next start; that costs one read and changes nothing.
+    """
+    rows = connection.execute(
+        "SELECT report_id, detections, latitude, longitude, timestamp FROM reports "
+        "WHERE defect_id IS NULL ORDER BY timestamp, report_id"
+    ).fetchall()
+    for row in rows:
+        _assign_defect(
+            connection,
+            row["report_id"],
+            json.loads(row["detections"]),
+            row["latitude"],
+            row["longitude"],
+            row["timestamp"],
+        )
+
+
+def get_defects(db_path: str | os.PathLike[str] | None = None) -> list[dict[str, Any]]:
+    """Every defect with its report count and first/last report time."""
+    init_db(db_path)
+    with closing(_connect(db_path)) as connection:
+        rows = connection.execute(
+            _DEFECT_SELECT + " GROUP BY d.defect_id ORDER BY d.created_at, d.defect_id"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_defect(
+    defect_id: str, *, db_path: str | os.PathLike[str] | None = None
+) -> dict[str, Any] | None:
+    """One defect with its report count, or None when the ID is unknown."""
+    init_db(db_path)
+    with closing(_connect(db_path)) as connection:
+        row = connection.execute(
+            _DEFECT_SELECT + " WHERE d.defect_id = ? GROUP BY d.defect_id", (defect_id,)
+        ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def get_defect_events(
+    defect_id: str, *, db_path: str | os.PathLike[str] | None = None
+) -> list[dict[str, Any]]:
+    """The status history of one defect, oldest first."""
+    init_db(db_path)
+    with closing(_connect(db_path)) as connection:
+        rows = connection.execute(
+            "SELECT event_id, defect_id, from_status, to_status, note, evidence_path, "
+            "actor, at FROM defect_events WHERE defect_id = ? ORDER BY at, rowid",
+            (defect_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def apply_defect_transition(
+    defect_id: str,
+    to_status: str,
+    *,
+    note: Any = None,
+    evidence_path: Any = None,
+    actor: str = "specialist",
+    db_path: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """Move a defect to a new status and record the move.
+
+    The allowed moves and the repair-photo requirement are enforced by
+    ``app.reports.defects.check_transition``, so an impossible move raises
+    ``TransitionError`` and nothing is written. Returns the updated defect.
+    """
+    init_db(db_path)
+    with closing(_connect(db_path)) as connection, connection:
+        row = connection.execute(
+            "SELECT defect_id, status FROM defects WHERE defect_id = ?", (defect_id,)
+        ).fetchone()
+        if row is None:
+            raise DefectNotFoundError(defect_id)
+        defect_rules.check_transition(
+            row["status"], to_status, note=note, evidence_path=evidence_path
+        )
+        moment = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        cleaned_note = note.strip() if isinstance(note, str) and note.strip() else None
+        connection.execute(
+            "UPDATE defects SET status = ?, evidence_path = COALESCE(?, evidence_path), "
+            "updated_at = ? WHERE defect_id = ?",
+            (to_status, evidence_path, moment, defect_id),
+        )
+        connection.execute(
+            "INSERT INTO defect_events (event_id, defect_id, from_status, to_status, note, "
+            "evidence_path, actor, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                str(uuid.uuid4()), defect_id, row["status"], to_status,
+                cleaned_note, evidence_path, actor, moment,
+            ),
+        )
+    return get_defect(defect_id, db_path=db_path)
 
 
 if __name__ == "__main__":
