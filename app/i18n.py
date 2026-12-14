@@ -264,6 +264,82 @@ STRINGS: dict[str, dict[str, str]] = {
     "spec.table.location": {"en": "Location", "ar": "الموقع"},
     "spec.table.duplicate": {"en": "Duplicate", "ar": "تكرار"},
     "spec.table.comment": {"en": "Citizen note", "ar": "ملاحظة المواطن"},
+    # --- defects (grouping, lifecycle, priority) ------------------------
+    "defects.title": {"en": "Defects to fix", "ar": "عيوب محتاجة إصلاح"},
+    "defects.note": {
+        "en": (
+            "A defect is one physical problem: ten photos of the same pothole are ten reports "
+            "and one defect. Reports are grouped by damage type and a 25 m radius, then ranked "
+            "by damage type, how many people reported it, how long it has been open and its "
+            "status. The ranking is a documented MVP rule, not a measured model."
+        ),
+        "ar": (
+            "العيب هو المشكلة نفسها على الأرض: عشر صور لنفس الحفرة = عشرة بلاغات وعيب واحد. "
+            "البلاغات بتتجمع بنفس نوع الضرر وفي نطاق ٢٥ متر، وبعدين بتترتب حسب نوع الضرر "
+            "وعدد اللي بلّغوا ومدة ما هو مفتوح وحالته. الترتيب ده قاعدة موثقة للنسخة الأولى، "
+            "مش موديل متقاس."
+        ),
+    },
+    "defects.empty": {
+        "en": "No defect yet. A report whose photo shows a known damage type becomes a defect.",
+        "ar": "لسه مفيش عيوب. أي بلاغ صورته فيها نوع ضرر معروف بيتحول لعيب.",
+    },
+    "defects.col.rank": {"en": "Rank", "ar": "الترتيب"},
+    "defects.col.type": {"en": "Damage", "ar": "نوع الضرر"},
+    "defects.col.reports": {"en": "Reports", "ar": "بلاغات"},
+    "defects.col.status": {"en": "Status", "ar": "الحالة"},
+    "defects.col.priority": {"en": "Priority", "ar": "الأولوية"},
+    "defects.col.age": {"en": "Open for", "ar": "مفتوح من"},
+    "defects.family.D00": {"en": "Longitudinal crack", "ar": "شرخ طولي"},
+    "defects.family.D10": {"en": "Transverse crack", "ar": "شرخ عرضي"},
+    "defects.family.D20": {"en": "Alligator crack", "ar": "شرخ تمساحي"},
+    "defects.family.D40": {"en": "Pothole", "ar": "حفرة"},
+    "defects.family.unknown": {"en": "Unknown damage", "ar": "ضرر غير معروف"},
+    "defects.status.new": {"en": "New", "ar": "جديد"},
+    "defects.status.verified": {"en": "Verified", "ar": "اتأكد"},
+    "defects.status.assigned": {"en": "Assigned to maintenance", "ar": "اتسند للصيانة"},
+    "defects.status.fixed": {"en": "Fixed", "ar": "اتصلح"},
+    "defects.status.confirmed": {"en": "Fix confirmed", "ar": "اتأكد الإصلاح"},
+    "defects.status.rejected": {"en": "Rejected", "ar": "مرفوض"},
+    "defects.age_days": {"en": "{n} days", "ar": "{n} يوم"},
+    "defects.priority.severity": {"en": "Damage type", "ar": "نوع الضرر"},
+    "defects.priority.reports": {"en": "Reports", "ar": "عدد البلاغات"},
+    "defects.priority.age": {"en": "Open for", "ar": "مدة الفتح"},
+    "defects.priority.status": {"en": "Status", "ar": "الحالة"},
+    "defects.priority.line": {
+        "en": "Priority {score} = {components}",
+        "ar": "الأولوية {score} = {components}",
+    },
+    "defects.action.next": {"en": "Move to", "ar": "غيّر الحالة لـ"},
+    "defects.action.note": {"en": "Note (optional)", "ar": "ملاحظة (اختياري)"},
+    "defects.action.evidence": {
+        "en": "After photo (needed to mark it fixed)",
+        "ar": "صورة بعد الإصلاح (مطلوبة عشان يتسجل إنه اتصلح)",
+    },
+    "defects.action.submit": {"en": "Save this move", "ar": "سجّل التغيير"},
+    "defects.action.done": {"en": "Saved: {status}", "ar": "اتسجل: {status}"},
+    "defects.action.no_moves": {
+        "en": "This defect is closed; no further moves.",
+        "ar": "العيب ده مقفول، مفيش تغييرات تانية.",
+    },
+    "defects.action.history": {"en": "History", "ar": "السجل"},
+    "defects.history.line": {
+        "en": "{at} · {source} → {target}",
+        "ar": "{at} · من {source} لـ {target}",
+    },
+    "defects.error.not_allowed": {
+        "en": "That move is not allowed from the current status.",
+        "ar": "التغيير ده مش مسموح من الحالة الحالية.",
+    },
+    "defects.error.evidence_required": {
+        "en": "Attach the after photo first.",
+        "ar": "ارفع صورة بعد الإصلاح الأول.",
+    },
+    "defects.error.same_status": {
+        "en": "It is already in that status.",
+        "ar": "هو أصلًا في الحالة دي.",
+    },
+    "defects.error.unknown_status": {"en": "Unknown status.", "ar": "حالة غير معروفة."},
     "spec.channels_expander": {
         "en": "Specialist notifications: what is on right now?",
         "ar": "إشعارات المختصين — إيه اللي شغّال دلوقتي؟",
