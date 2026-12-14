@@ -54,6 +54,7 @@ from app.detection.detector import ImageInputError, ModelLoadError, ModelWeights
 from app.i18n import DEFAULT_LANGUAGE, LANGUAGES, is_rtl, t
 from app.notifications import notify_new_report, specialists_prepared
 from app.reporting import logic
+from app.reporting.defects_view import render_defects
 
 # Where the pick map opens before anything is chosen, and how close it starts.
 PICK_MAP_CENTER = (30.0444, 31.2357)
@@ -1207,6 +1208,10 @@ def page_specialists(lang: str) -> None:
                         ),
                     },
                 )
+
+        with st.container(key="defects-card"):
+            _html(_card_head(t("defects.title", lang)))
+            render_defects(lang)
 
     if reports:
         latest_report = max(reports, key=lambda item: item.get("timestamp") or "")
