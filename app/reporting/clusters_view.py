@@ -94,8 +94,8 @@ def render_clusters(
             ) or "—"
             table.append(
                 {
-                    t("clusters.col.area", lang): (
-                        f"{cluster['center'][0]:.4f}, {cluster['center'][1]:.4f}"
+                    t("clusters.col.area", lang): t(
+                        "area.label", lang, n=cluster.get("area_no", 0)
                     ),
                     t("clusters.col.reports", lang): cluster["report_count"],
                     t("clusters.col.types", lang): families,
@@ -109,11 +109,15 @@ def render_clusters(
 
         defects_by_id = {str(item.get("defect_id")): item for item in defects}
         for cluster in workable[:MAX_CLUSTERS]:
-            label = t(
-                "clusters.label",
-                lang,
-                n=cluster["report_count"],
-                radius=int(round(cluster["radius_meters"])),
+            label = (
+                t("area.label", lang, n=cluster.get("area_no", 0))
+                + " · "
+                + t(
+                    "clusters.label",
+                    lang,
+                    n=cluster["report_count"],
+                    radius=int(round(cluster["radius_meters"])),
+                )
             )
             with st.expander(label):
                 center = f"{cluster['center'][0]:.5f}, {cluster['center'][1]:.5f}"
@@ -127,7 +131,7 @@ def render_clusters(
                     ids.append(report_id)
                     rows.append(
                         {
-                            t("spec.table.id", lang): report_id,
+                            t("spec.table.id", lang): logic.report_label(report),
                             t("spec.table.date", lang): logic.format_local_time(
                                 report.get("timestamp")
                             ),

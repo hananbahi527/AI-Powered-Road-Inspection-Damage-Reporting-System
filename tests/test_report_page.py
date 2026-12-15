@@ -134,7 +134,7 @@ def test_the_areas_card_groups_reports_on_one_corner(three_reports):
     app = open_specialists()
     assert not app.exception
     labels = [expander.label for expander in app.expander]
-    assert any(label.startswith("2 reports") for label in labels)
+    assert any(label.startswith("Area 1") for label in labels), labels
     areas = [frame.value for frame in app.dataframe if "Open defects" in list(getattr(frame.value, "columns", []))]
     assert areas and len(areas[0]) == 1
 

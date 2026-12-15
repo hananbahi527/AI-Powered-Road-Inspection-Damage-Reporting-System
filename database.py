@@ -106,7 +106,8 @@ CREATE TABLE IF NOT EXISTS reports (
     is_duplicate INTEGER NOT NULL CHECK (is_duplicate IN (0, 1)),
     comment TEXT,
     image_width INTEGER,
-    image_height INTEGER
+    image_height INTEGER,
+    report_no INTEGER
 )
 """
 
@@ -211,6 +212,9 @@ def init_db(db_path: str | os.PathLike[str] | None = None) -> None:
         if "image_width" not in columns:  # the photo's size, for "where in the photo"
             connection.execute("ALTER TABLE reports ADD COLUMN image_width INTEGER")
             connection.execute("ALTER TABLE reports ADD COLUMN image_height INTEGER")
+        if "report_no" not in columns:  # the short number people read (MTB-0007)
+            connection.execute("ALTER TABLE reports ADD COLUMN report_no INTEGER")
+            _number_reports(connection)
         _backfill_defects(connection)
     _INITIALIZED.add(key)
 
@@ -232,6 +236,26 @@ def _coordinate(report: Mapping[str, Any], field: str, low: float, high: float) 
     if not math.isfinite(number) or not low <= number <= high:
         raise ReportValidationError(f"{field} must be between {low:g} and {high:g}.")
     return number
+
+
+def _number_reports(connection) -> None:
+    """Give every report saved before the short numbers existed one, in order."""
+    rows = connection.execute(
+        "SELECT report_id FROM reports WHERE report_no IS NULL ORDER BY timestamp, report_id"
+    ).fetchall()
+    for index, row in enumerate(rows, start=1):
+        connection.execute(
+            "UPDATE reports SET report_no = ? WHERE report_id = ?", (index, row["report_id"])
+        )
+
+
+def _next_report_no(db_path: str | os.PathLike[str] | None = None) -> int:
+    """The next short number. Reading the maximum keeps it gap-free and stable."""
+    with closing(_connect(db_path)) as connection:
+        row = connection.execute(
+            "SELECT COALESCE(MAX(report_no), 0) AS highest FROM reports"
+        ).fetchone()
+    return int(row["highest"] or 0) + 1
 
 
 def _dimension(value: Any) -> int | None:
@@ -333,14 +357,15 @@ def create_report(
         timestamp, int(is_duplicate), comment, image_width, image_height,
     )
     init_db(db_path)
+    report_no = _next_report_no(db_path)
     try:
         with closing(_connect(db_path)) as connection, connection:
             connection.execute(
                 """INSERT INTO reports
                    (report_id, image_path, detections, latitude, longitude, timestamp,
-                    is_duplicate, comment, image_width, image_height)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                values,
+                    is_duplicate, comment, image_width, image_height, report_no)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                values + (report_no,),
             )
             if image_bytes:
                 connection.execute(
@@ -368,6 +393,7 @@ def create_report(
         "longitude": values[4], "timestamp": values[5],
         "is_duplicate": bool(values[6]), "comment": values[7],
         "defect_id": defect_id, "image_width": values[8], "image_height": values[9],
+        "report_no": report_no,
     }
 
 
@@ -377,8 +403,8 @@ def get_all_reports(db_path: str | os.PathLike[str] | None = None) -> list[dict[
     with closing(_connect(db_path)) as connection:
         rows = connection.execute(
             "SELECT report_id, image_path, detections, latitude, longitude, timestamp, "
-            "is_duplicate, comment, defect_id, image_width, image_height FROM reports "
-            "ORDER BY timestamp DESC, report_id"
+            "is_duplicate, comment, defect_id, image_width, image_height, report_no "
+            "FROM reports ORDER BY timestamp DESC, report_id"
         ).fetchall()
     return [_report_dict(row) for row in rows]
 
@@ -393,8 +419,8 @@ def get_report(
     with closing(_connect(db_path)) as connection:
         row = connection.execute(
             "SELECT report_id, image_path, detections, latitude, longitude, timestamp, "
-            "is_duplicate, comment, defect_id, image_width, image_height FROM reports "
-            "WHERE report_id = ?",
+            "is_duplicate, comment, defect_id, image_width, image_height, report_no "
+            "FROM reports WHERE report_id = ?",
             (report_id,),
         ).fetchone()
     return _report_dict(row) if row is not None else None

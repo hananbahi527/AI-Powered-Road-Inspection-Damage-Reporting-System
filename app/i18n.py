@@ -646,6 +646,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "اختار بلاغ عشان تشوف تحليله وصورته وسجله.",
     },
     # --- specialists: areas (clusters) ----------------------------------
+    "area.label": {"en": "Area {n}", "ar": "منطقة {n}"},
+    "report.number": {"en": "Report {label}", "ar": "بلاغ {label}"},
     "clusters.title": {"en": "Areas to work", "ar": "مناطق محتاجة شغل"},
     "clusters.note": {
         "en": "Reports within {radius} m of each other, chained into one area. One visit can close a whole cluster.",

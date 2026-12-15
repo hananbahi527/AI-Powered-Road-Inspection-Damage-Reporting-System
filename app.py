@@ -867,7 +867,7 @@ def _show_saved(saved: dict, lang: str) -> None:
     """What the citizen sees after sending: received, and what happens next."""
     report = saved["report"]
     with st.container(key="saved-card"):
-        st.success(t("report.saved", lang, id=logic.ltr(report.get("report_id"))))
+        st.success(t("report.saved", lang, id=logic.ltr(logic.report_label(report))))
         st.caption(
             t(
                 "report.saved_at",

@@ -182,7 +182,7 @@ def _nearby_card(
         st.dataframe(
             [
                 {
-                    t("report.dup.nearby", lang): item["report_id"],
+                    t("report.dup.nearby", lang): item["label"],
                     t("report.dup.distance", lang): item["distance_meters"],
                     t("report.dup.same_type", lang): t(
                         "common.yes" if item["shared_families"] else "common.no", lang
@@ -225,7 +225,7 @@ def render_report_page(
 ) -> None:
     """Draw one report: photo, analysis, nearby reports, its defect."""
     st.button(t("detail.back", lang), key="detail-back", on_click=close)
-    st.title(t("detail.title", lang, id=logic.ltr(report.get("report_id"))))
+    st.title(t("detail.title", lang, id=logic.ltr(logic.report_label(report))))
     st.caption(
         t(
             "report.saved_at",

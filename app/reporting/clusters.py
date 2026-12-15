@@ -163,6 +163,13 @@ def cluster_reports(
             }
         )
 
+    # Areas are numbered by age, so "Area 1" is the first place that appeared
+    # and keeps its number however many areas come later.
+    for number, cluster in enumerate(
+        sorted(clusters, key=lambda item: (item["first_seen"], item["cluster_id"])), start=1
+    ):
+        cluster["area_no"] = number
+
     clusters.sort(
         key=lambda item: (-item["report_count"], item["first_seen"], item["cluster_id"])
     )

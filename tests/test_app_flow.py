@@ -145,8 +145,10 @@ def test_full_report_flow(monkeypatch, tmp_path):
     assert not second.exception
     assert len(database.get_all_reports()) == 2
     table = str(second.dataframe[0].value)
+    from app.reporting.logic import report_label
+
     for row in database.get_all_reports():
-        assert row["report_id"] in table
+        assert report_label(row) in table, "the table shows the short number, not the UUID"
     assert second.metric[0].value == "2"
 
     second.session_state["open_report"] = duplicate[0]["report_id"]
