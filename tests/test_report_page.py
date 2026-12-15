@@ -206,4 +206,4 @@ def test_back_from_a_report_leaves_the_list_on_screen(three_reports):
     button(app, "Back to all reports").click().run()
     assert not app.exception, [str(item.value) for item in app.exception]
     assert "Specialists" in title_text(app), title_text(app)
-    assert app.session_state["open_report"] is None
+    assert "open_report" not in app.session_state
