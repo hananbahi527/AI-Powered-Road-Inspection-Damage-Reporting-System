@@ -74,8 +74,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "upload.hint": {"en": "JPG or PNG, one photo per report", "ar": "JPG أو PNG، صورة واحدة لكل بلاغ"},
     "upload.empty_title": {"en": "Nothing uploaded yet", "ar": "لسه مرفعتش صورة"},
     "upload.empty_body": {
-        "en": "Pick a photo above and the detector runs on it straight away: you get the damage marked on your photo and a table of what was found.",
-        "ar": "اختار صورة من فوق، والكشف بيشتغل عليها على طول: هتشوف الضرر متعلّم على صورتك، وجدول فيه كل اللي لقيناه.",
+        "en": "Pick a photo of the damage, then mark the spot on the map. One photo per report.",
+        "ar": "اختار صورة للضرر، وبعدها حدّد المكان على الخريطة. صورة واحدة لكل بلاغ.",
     },
     "report.empty_hint": {
         "en": "Upload a road photo and we will tell you what we find.",
