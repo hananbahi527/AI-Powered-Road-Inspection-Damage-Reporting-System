@@ -3,17 +3,19 @@
 Reports are what people sent; defects are what a crew fixes. This card lists
 the defects grouped from those reports, ranked by priority, and lets a
 specialist move one along its lifecycle - including attaching the after photo
-that marks a repair as done.
+that marks a repair as done - and undo the last move when it was a mistake.
 
 Everything here is presentation and wiring: the grouping rule, the allowed
 moves and the score live in ``app/reports/defects.py``, and the storage lives
-in ``database.py``.
+in ``database.py``. The same panel is drawn on the specialists' report page,
+so one report and its defect read the same wherever a specialist meets them.
 """
 
 from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+from typing import Any, Mapping
 
 import streamlit as st
 
@@ -53,7 +55,7 @@ def _save_evidence(uploaded) -> str | None:
     return str(stored)
 
 
-def _priority_line(breakdown: dict, lang: str) -> str:
+def _priority_line(breakdown: Mapping[str, Any], lang: str) -> str:
     parts = []
     for component in breakdown["components"]:
         key = component["key"]
@@ -91,7 +93,7 @@ def _history(defect_id: str, lang: str) -> None:
         st.caption(f"{line} · {event['note']}" if event.get("note") else line)
 
 
-def _move_form(defect: dict, lang: str) -> None:
+def _move_form(defect: Mapping[str, Any], lang: str, suffix: str = "") -> None:
     defect_id = defect["defect_id"]
     options = defect_rules.allowed_transitions(defect["status"])
     if not options:
@@ -102,16 +104,18 @@ def _move_form(defect: dict, lang: str) -> None:
         t("defects.action.next", lang),
         options,
         format_func=lambda status: _status_label(status, lang),
-        key=f"defects-next-{defect_id}",
+        key=f"defects-next-{defect_id}{suffix}",
     )
-    with st.form(f"defects-form-{defect_id}"):
-        note = st.text_input(t("defects.action.note", lang), key=f"defects-note-{defect_id}")
+    with st.form(f"defects-form-{defect_id}{suffix}"):
+        note = st.text_input(
+            t("defects.action.note", lang), key=f"defects-note-{defect_id}{suffix}"
+        )
         uploaded = None
         if target == "fixed":
             uploaded = st.file_uploader(
                 t("defects.action.evidence", lang),
                 type=PHOTO_TYPES,
-                key=f"defects-photo-{defect_id}",
+                key=f"defects-photo-{defect_id}{suffix}",
             )
         submitted = st.form_submit_button(t("defects.action.submit", lang), type="primary")
 
@@ -132,6 +136,55 @@ def _move_form(defect: dict, lang: str) -> None:
             "defects.action.done", lang, status=_status_label(target, lang)
         )
         st.rerun()
+
+
+def _undo(defect: Mapping[str, Any], lang: str, suffix: str = "") -> None:
+    """Undo the last move of this defect, with what that move was on screen."""
+    defect_id = defect["defect_id"]
+    events = database.get_defect_events(defect_id)
+    last = events[-1] if events else None
+    if last is None or last["from_status"] is None:
+        st.caption(t("defects.action.no_history", lang))
+        return
+    st.caption(
+        t(
+            "defects.action.last_move",
+            lang,
+            source=_status_label(last["from_status"], lang),
+            target=_status_label(last["to_status"], lang),
+            at=last["at"].replace("T", " ")[:16],
+        )
+    )
+    if not st.button(
+        t("defects.action.undo", lang), key=f"defects-undo-{defect_id}{suffix}"
+    ):
+        return
+    try:
+        restored = database.undo_last_defect_event(defect_id)
+    except database.NothingToUndo as error:
+        st.error(t(f"defects.error.{error.reason}", lang))
+    except database.DefectNotFoundError:
+        st.error(t("defects.error.unknown_status", lang))
+    else:
+        st.session_state[FLASH_KEY] = t(
+            "defects.action.undone", lang, status=_status_label(restored["status"], lang)
+        )
+        st.rerun()
+
+
+def render_defect_panel(
+    defect: Mapping[str, Any], lang: str, *, key_suffix: str = ""
+) -> None:
+    """One defect: why it ranks where it does, its history, its actions."""
+    suffix = f"-{key_suffix}" if key_suffix else ""
+    priority = defect.get("priority") or defect_rules.priority_breakdown(defect)
+    st.caption(_priority_line(priority, lang))
+    evidence = defect.get("evidence_path")
+    if evidence and Path(str(evidence)).exists():
+        st.image(str(evidence), width=260)
+    _history(defect["defect_id"], lang)
+    _move_form(defect, lang, suffix)
+    _undo(defect, lang, suffix)
 
 
 def render_defects(lang: str) -> None:
@@ -171,8 +224,4 @@ def render_defects(lang: str) -> None:
             f"{_status_label(item['status'], lang)}"
         )
         with st.expander(title):
-            st.caption(_priority_line(item["priority"], lang))
-            if item.get("evidence_path") and Path(item["evidence_path"]).exists():
-                st.image(item["evidence_path"], width=260)
-            _history(item["defect_id"], lang)
-            _move_form(item, lang)
+            render_defect_panel(item, lang)

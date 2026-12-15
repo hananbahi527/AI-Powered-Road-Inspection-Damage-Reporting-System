@@ -3,13 +3,15 @@
 Public API
 ----------
 init_db() -> None
-create_report(report_data: dict) -> dict
+create_report(report_data: dict, image_bytes=None) -> dict
 get_all_reports() -> list[dict]
 get_report(report_id: str) -> dict | None
+load_report_image(report_id: str) -> bytes | None
 get_defects() -> list[dict]
 get_defect(defect_id: str) -> dict | None
 get_defect_events(defect_id: str) -> list[dict]
 apply_defect_transition(defect_id, to_status, note=..., evidence_path=...) -> dict
+undo_last_defect_event(defect_id) -> dict
 
 Two tables carry the defect workflow next to ``reports``:
 
@@ -33,11 +35,22 @@ The schema is one ``reports`` table:
 * ``timestamp``: ISO 8601 timestamp with timezone; defaults to current UTC.
 * ``is_duplicate``: required boolean exposed to Python, stored as 0 or 1.
 
+Storage
+-------
 The default database is ``matab.db`` beside this file, so data survives
 closing and restarting the local application. Set ``MATAB_DB_PATH`` to use a
-different persistent path. (A hosted platform with ephemeral disk needs an
-external persistent database for survival across redeploys.) SQLite stores ``detections`` as JSON text; this
-module converts that text back to Python lists/dicts when reading reports.
+different path, or ``MATAB_DATABASE_URL`` to a Postgres connection string and
+the same schema is created there instead - that is what keeps reports alive on
+a hosted platform whose disk is wiped on every restart (see
+``docs/STORAGE.md``). ``app/storage`` owns the choice; this module owns the
+schema and the queries, and both are written to run unchanged on SQLite and on
+Postgres. SQLite stores ``detections`` as JSON text; this module converts that
+text back to Python lists/dicts when reading reports.
+
+The photo of each report is kept in the ``report_images`` table next to its
+row, so a report and its picture travel together to whichever server holds
+them. ``image_path`` is still filled in, and is used as a fallback for rows
+saved before the image table existed.
 
 Example
 -------
@@ -72,6 +85,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from app import storage
 from app.reports import defects as defect_rules
 
 DB_PATH = Path(os.environ.get("MATAB_DB_PATH", Path(__file__).with_name("matab.db")))
@@ -81,16 +95,25 @@ class ReportValidationError(ValueError):
     """A report is missing a required field or has invalid values."""
 
 
-_SCHEMA = """
+_REPORTS_TABLE = """
 CREATE TABLE IF NOT EXISTS reports (
     report_id TEXT PRIMARY KEY,
     image_path TEXT NOT NULL CHECK (length(trim(image_path)) > 0),
-    detections TEXT NOT NULL CHECK (json_valid(detections)),
+    detections TEXT NOT NULL{json_check},
     latitude REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
     longitude REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
     timestamp TEXT NOT NULL,
     is_duplicate INTEGER NOT NULL CHECK (is_duplicate IN (0, 1)),
     comment TEXT
+)
+"""
+
+_IMAGES_TABLE = """
+CREATE TABLE IF NOT EXISTS report_images (
+    report_id TEXT PRIMARY KEY,
+    mime TEXT NOT NULL,
+    byte_size INTEGER NOT NULL,
+    data {blob} NOT NULL
 )
 """
 
@@ -122,13 +145,44 @@ CREATE TABLE IF NOT EXISTS defect_events (
 
 _COMMENT_LIMIT = 500
 
+# Prefix of the note an undo writes, so a second undo can be refused.
+_UNDO_NOTE = "undo of "
 
-def _connect(db_path: str | os.PathLike[str] | None = None) -> sqlite3.Connection:
-    path = Path(db_path) if db_path is not None else DB_PATH
-    path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(path)
-    connection.row_factory = sqlite3.Row
-    return connection
+
+def _connect(db_path: str | os.PathLike[str] | None = None):
+    """Open the configured database: the local file, or the remote server."""
+    if db_path is not None:
+        return storage.connect(db_path)
+    if storage.is_remote():
+        return storage.connect()
+    return storage.connect(DB_PATH)
+
+
+def _schema_statements(dialect: str) -> tuple[str, ...]:
+    """The DDL for one backend. The two differ in exactly two places."""
+    if dialect == "postgres":
+        return (
+            _REPORTS_TABLE.format(json_check=""),
+            _IMAGES_TABLE.format(blob="BYTEA"),
+            _DEFECT_SCHEMA,
+            _DEFECT_EVENTS_SCHEMA,
+        )
+    return (
+        _REPORTS_TABLE.format(json_check=" CHECK (json_valid(detections))"),
+        _IMAGES_TABLE.format(blob="BLOB"),
+        _DEFECT_SCHEMA,
+        _DEFECT_EVENTS_SCHEMA,
+    )
+
+
+def storage_backend() -> str:
+    """"sqlite" or "postgres": which server this process writes to."""
+    if storage.is_remote():
+        return "postgres"
+    return "sqlite"
+
+
+_INITIALIZED: set[tuple[str, str]] = set()
 
 
 def init_db(db_path: str | os.PathLike[str] | None = None) -> None:
@@ -136,18 +190,24 @@ def init_db(db_path: str | os.PathLike[str] | None = None) -> None:
 
     Every step is additive: an older database keeps its reports and gains the
     new column and tables, and reports saved before defects existed are given
-    a defect by ``_backfill_defects``.
+    a defect by ``_backfill_defects``. The work is done once per process and
+    per database, because a remote server would otherwise pay for a round trip
+    on every rerun of the page.
     """
+    target = str(db_path) if db_path is not None else (storage.database_url() or str(DB_PATH))
+    key = (storage_backend() if db_path is None else "sqlite", target)
+    if key in _INITIALIZED:
+        return
     with closing(_connect(db_path)) as connection, connection:
-        connection.execute(_SCHEMA)
-        columns = {row["name"] for row in connection.execute("PRAGMA table_info(reports)")}
+        for statement in _schema_statements(connection.dialect):
+            connection.execute(statement)
+        columns = connection.table_columns("reports")
         if "comment" not in columns:  # databases created before the note existed
             connection.execute("ALTER TABLE reports ADD COLUMN comment TEXT")
         if "defect_id" not in columns:  # databases created before defects existed
             connection.execute("ALTER TABLE reports ADD COLUMN defect_id TEXT")
-        connection.execute(_DEFECT_SCHEMA)
-        connection.execute(_DEFECT_EVENTS_SCHEMA)
         _backfill_defects(connection)
+    _INITIALIZED.add(key)
 
 
 def _coordinate(report: Mapping[str, Any], field: str, low: float, high: float) -> float:
@@ -207,13 +267,17 @@ def _report_dict(row: sqlite3.Row) -> dict[str, Any]:
 def create_report(
     report_data: Mapping[str, Any],
     *,
+    image_bytes: bytes | None = None,
+    image_mime: str | None = None,
     db_path: str | os.PathLike[str] | None = None,
 ) -> dict[str, Any]:
     """Validate and save one report, then return it in the public Python format.
 
     Required keys: image_path, detections, latitude, longitude. ``report_id``
     is generated when omitted. ``timestamp`` defaults to current UTC time and
-    ``is_duplicate`` defaults to False.
+    ``is_duplicate`` defaults to False. ``image_bytes`` stores the photo itself
+    in ``report_images``, which is what keeps a report and its picture together
+    on a server that has no disk of its own.
     """
     if not isinstance(report_data, Mapping):
         raise ReportValidationError("report_data must be a dictionary-like object.")
@@ -258,6 +322,12 @@ def create_report(
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 values,
             )
+            if image_bytes:
+                connection.execute(
+                    "INSERT INTO report_images (report_id, mime, byte_size, data) "
+                    "VALUES (?, ?, ?, ?)",
+                    (values[0], image_mime or "image/jpeg", len(image_bytes), image_bytes),
+                )
             defect_id = _assign_defect(
                 connection,
                 values[0],
@@ -266,8 +336,9 @@ def create_report(
                 values[4],
                 values[5],
             )
-    except sqlite3.IntegrityError as exc:
-        if "reports.report_id" in str(exc) or "UNIQUE constraint failed" in str(exc):
+    except Exception as exc:
+        text = str(exc)
+        if "UNIQUE constraint failed" in text or "duplicate key" in text.lower():
             raise ReportValidationError(f"A report with ID {report_id!r} already exists.") from exc
         raise
 
@@ -305,6 +376,70 @@ def get_report(
             (report_id,),
         ).fetchone()
     return _report_dict(row) if row is not None else None
+
+
+# --- photos --------------------------------------------------------------
+def load_report_image(
+    report_id: str, *, db_path: str | os.PathLike[str] | None = None
+) -> bytes | None:
+    """The report's photo, as bytes: from the database, else from its file.
+
+    Rows saved before ``report_images`` existed only carry a path, and that
+    path is still read when the file happens to be there. On a hosted platform
+    it is not, which is why new reports keep their bytes in the database.
+    """
+    init_db(db_path)
+    with closing(_connect(db_path)) as connection:
+        row = connection.execute(
+            "SELECT data FROM report_images WHERE report_id = ?", (report_id,)
+        ).fetchone()
+        if row is not None:
+            return bytes(row["data"])
+        row = connection.execute(
+            "SELECT image_path FROM reports WHERE report_id = ?", (report_id,)
+        ).fetchone()
+    if row is None:
+        return None
+    path = Path(str(row["image_path"]))
+    try:
+        return path.read_bytes() if path.is_file() else None
+    except OSError:
+        return None
+
+
+def load_report_images(
+    report_ids: Any, *, db_path: str | os.PathLike[str] | None = None
+) -> dict[str, bytes]:
+    """The stored photos of several reports in one query, keyed by report ID.
+
+    One query rather than one per marker: a map with fifty popups must not open
+    fifty connections, especially against a remote database.
+    """
+    ids = [str(report_id) for report_id in report_ids or [] if report_id]
+    if not ids:
+        return {}
+    init_db(db_path)
+    placeholders = ",".join("?" for _ in ids)
+    with closing(_connect(db_path)) as connection:
+        rows = connection.execute(
+            f"SELECT report_id, data FROM report_images WHERE report_id IN ({placeholders})",
+            ids,
+        ).fetchall()
+    return {str(row["report_id"]): bytes(row["data"]) for row in rows}
+
+
+def report_image_mime(
+    report_id: str, *, db_path: str | os.PathLike[str] | None = None
+) -> str:
+    """The stored photo's content type; JPEG when nothing was recorded."""
+    init_db(db_path)
+    with closing(_connect(db_path)) as connection:
+        row = connection.execute(
+            "SELECT mime FROM report_images WHERE report_id = ?", (report_id,)
+        ).fetchone()
+    if row is not None and row["mime"]:
+        return str(row["mime"])
+    return "image/jpeg"
 
 
 # --- defects -------------------------------------------------------------
@@ -420,7 +555,7 @@ def get_defect_events(
     with closing(_connect(db_path)) as connection:
         rows = connection.execute(
             "SELECT event_id, defect_id, from_status, to_status, note, evidence_path, "
-            "actor, at FROM defect_events WHERE defect_id = ? ORDER BY at, rowid",
+            "actor, at FROM defect_events WHERE defect_id = ? ORDER BY at, event_id",
             (defect_id,),
         ).fetchall()
     return [dict(row) for row in rows]
@@ -451,7 +586,7 @@ def apply_defect_transition(
         defect_rules.check_transition(
             row["status"], to_status, note=note, evidence_path=evidence_path
         )
-        moment = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        moment = _now()
         cleaned_note = note.strip() if isinstance(note, str) and note.strip() else None
         connection.execute(
             "UPDATE defects SET status = ?, evidence_path = COALESCE(?, evidence_path), "
@@ -467,6 +602,83 @@ def apply_defect_transition(
             ),
         )
     return get_defect(defect_id, db_path=db_path)
+
+
+def _now() -> str:
+    """UTC now, to the microsecond, so two moves in the same second keep order."""
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+class NothingToUndo(ValueError):
+    """There is no status change to undo, or the last one is itself an undo."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def undo_last_defect_event(
+    defect_id: str,
+    *,
+    actor: str = "specialist",
+    db_path: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """Undo the most recent status move of one defect, keeping the history.
+
+    Nothing is deleted: the undo is written as a new event whose target is the
+    status the defect had before, so the log still shows what happened and who
+    put it back. The repair photo in force before the undone move is restored
+    with the status.
+
+    Refused (``NothingToUndo``) when the defect has only its creation event, or
+    when the last event is itself an undo - undoing an undo would be a second
+    way to say "redo", and the page offers the normal moves for that.
+    """
+    init_db(db_path)
+    with closing(_connect(db_path)) as connection, connection:
+        row = connection.execute(
+            "SELECT defect_id, status, evidence_path FROM defects WHERE defect_id = ?",
+            (defect_id,),
+        ).fetchone()
+        if row is None:
+            raise DefectNotFoundError(defect_id)
+        events = connection.execute(
+            "SELECT event_id, from_status, to_status, note, evidence_path, actor, at "
+            "FROM defect_events WHERE defect_id = ? ORDER BY at, event_id",
+            (defect_id,),
+        ).fetchall()
+        if not events:
+            raise NothingToUndo("no_events")
+        last = dict(events[-1])
+        if last["from_status"] is None:
+            raise NothingToUndo("nothing_to_undo")
+        if str(last.get("note") or "").startswith(_UNDO_NOTE):
+            raise NothingToUndo("undo_of_undo")
+
+        restored = last["from_status"]
+        evidence = None
+        for earlier in reversed(events[:-1]):
+            if earlier["evidence_path"]:
+                evidence = earlier["evidence_path"]
+                break
+
+        moment = _now()
+        connection.execute(
+            "UPDATE defects SET status = ?, evidence_path = ?, updated_at = ? "
+            "WHERE defect_id = ?",
+            (restored, evidence, moment, defect_id),
+        )
+        connection.execute(
+            "INSERT INTO defect_events (event_id, defect_id, from_status, to_status, note, "
+            "evidence_path, actor, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                str(uuid.uuid4()), defect_id, row["status"], restored,
+                f"{_UNDO_NOTE}{last['to_status']} at {last['at']}",
+                evidence, actor, moment,
+            ),
+        )
+    return get_defect(defect_id, db_path=db_path)
+
 
 
 if __name__ == "__main__":

@@ -590,6 +590,109 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "map.popup.open_maps": {"en": "Open in Google Maps", "ar": "افتح في خرائط جوجل"},
     "map.tooltip": {"en": "Report {id}", "ar": "بلاغ {id}"},
+    # --- citizen page: no analysis, just the next step -------------------
+    "report.photo_ready": {
+        "en": "Photo added. Now mark the spot on the map.",
+        "ar": "الصورة اتضافت. دلوقتي حدّد المكان على الخريطة.",
+    },
+    "report.analysis_elsewhere": {
+        "en": "The specialists see the detector's analysis of this photo in their dashboard.",
+        "ar": "المختصين بيشوفوا تحليل الصورة دي في لوحتهم.",
+    },
+    # --- where reports are kept -----------------------------------------
+    "storage.title": {"en": "Where reports are kept", "ar": "البلاغات بتتحفظ فين"},
+    "storage.sqlite": {
+        "en": "A file inside the app. It is cleared whenever the app restarts or wakes up.",
+        "ar": "ملف جوه التطبيق. بيتمسح كل ما التطبيق يرجع يشتغل أو يصحى.",
+    },
+    "storage.postgres": {
+        "en": "A remote database ({host}), so reports survive restarts and quiet weeks.",
+        "ar": "قاعدة بيانات خارجية ({host})، فالبلاغات بتفضل موجودة بعد إعادة التشغيل وبعد أسابيع من غير استخدام.",
+    },
+    # --- specialists: one report, with its analysis ---------------------
+    "detail.back": {"en": "Back to all reports", "ar": "رجوع لكل البلاغات"},
+    "detail.title": {"en": "Report {id}", "ar": "بلاغ {id}"},
+    "detail.photo": {"en": "The photo", "ar": "الصورة"},
+    "detail.annotated": {
+        "en": "The boxes are what the detector found.",
+        "ar": "المربعات هي اللي الموديل لقاه.",
+    },
+    "detail.no_photo": {
+        "en": "The photo is no longer available.",
+        "ar": "الصورة مش متاحة دلوقتي.",
+    },
+    "detail.note": {"en": "Note from the citizen", "ar": "ملاحظة المواطن"},
+    "detail.no_note": {"en": "No note was left.", "ar": "مفيش ملاحظة."},
+    "detail.nearby": {"en": "Nearby reports", "ar": "بلاغات قريبة"},
+    "detail.nearby_none": {
+        "en": "No other report of the same damage type within 25 m.",
+        "ar": "مفيش بلاغ تاني بنفس نوع الضرر في حدود 25 متر.",
+    },
+    "detail.defect": {"en": "Defect this report belongs to", "ar": "العيب اللي البلاغ ده بيتبعه"},
+    "detail.no_defect": {
+        "en": "This report was not grouped into a defect: no known damage type was found in it.",
+        "ar": "البلاغ ده مش متجمّع في عيب: مفيش نوع ضرر معروف اتلقى فيه.",
+    },
+    "detail.area": {"en": "Area", "ar": "المنطقة"},
+    "detail.area_line": {
+        "en": "{n} reports within {radius} m of each other, {open} of them still open",
+        "ar": "{n} بلاغ في حدود {radius} متر من بعض، منهم {open} لسه مفتوح",
+    },
+    "detail.open_report": {"en": "Open a report", "ar": "افتح بلاغ"},
+    "detail.open": {"en": "Open", "ar": "افتح"},
+    "detail.pick": {
+        "en": "Pick a report to see its analysis, photo and history.",
+        "ar": "اختار بلاغ عشان تشوف تحليله وصورته وسجله.",
+    },
+    # --- specialists: areas (clusters) ----------------------------------
+    "clusters.title": {"en": "Areas to work", "ar": "مناطق محتاجة شغل"},
+    "clusters.note": {
+        "en": "Reports within {radius} m of each other, chained into one area. One visit can close a whole cluster.",
+        "ar": "بلاغات في حدود {radius} متر من بعض، متجمّعة في منطقة واحدة. زيارة واحدة تقدر تقفل مجموعة كاملة.",
+    },
+    "clusters.empty": {
+        "en": "No area has more than one report yet.",
+        "ar": "لسه مفيش منطقة فيها أكتر من بلاغ.",
+    },
+    "clusters.col.area": {"en": "Area", "ar": "المنطقة"},
+    "clusters.col.reports": {"en": "Reports", "ar": "بلاغات"},
+    "clusters.col.types": {"en": "Damage types", "ar": "أنواع الضرر"},
+    "clusters.col.open": {"en": "Open defects", "ar": "عيوب مفتوحة"},
+    "clusters.col.last": {"en": "Last report", "ar": "آخر بلاغ"},
+    "clusters.label": {"en": "{n} reports · {radius} m", "ar": "{n} بلاغ · {radius} متر"},
+    "clusters.center": {"en": "Center", "ar": "المركز"},
+    "clusters.reports_here": {"en": "Reports here", "ar": "البلاغات اللي هنا"},
+    "clusters.defects_here": {"en": "Defects here", "ar": "العيوب اللي هنا"},
+    "clusters.no_defects": {
+        "en": "No defect was recorded for these reports.",
+        "ar": "مفيش عيب متسجل للبلاغات دي.",
+    },
+    "clusters.verify_all": {
+        "en": "Verify every new defect here",
+        "ar": "اتأكد من كل العيوب الجديدة هنا",
+    },
+    "clusters.assign_all": {
+        "en": "Assign every verified defect here",
+        "ar": "اسند كل العيوب اللي اتأكدت هنا",
+    },
+    "clusters.moved": {"en": "Moved {n} defects.", "ar": "اتغيّرت حالة {n} عيب."},
+    "clusters.none_moved": {"en": "Nothing to move here.", "ar": "مفيش حاجة تتغيّر هنا."},
+    # --- specialists: undo ----------------------------------------------
+    "defects.action.undo": {"en": "Undo this move", "ar": "ارجّع الحركة دي"},
+    "defects.action.undone": {"en": "Undone: back to {status}", "ar": "رجعناها: بقت {status}"},
+    "defects.action.last_move": {
+        "en": "Last move: {source} → {target} · {at}",
+        "ar": "آخر حركة: {source} → {target} · {at}",
+    },
+    "defects.action.no_history": {"en": "No move yet.", "ar": "لسه مفيش حركة."},
+    "defects.error.nothing_to_undo": {
+        "en": "There is no move to undo.",
+        "ar": "مفيش حركة ترجعها.",
+    },
+    "defects.error.undo_of_undo": {
+        "en": "The last change is itself an undo, so there is nothing further to undo.",
+        "ar": "آخر تغيير هو نفسه تراجع، فمفيش حاجة تانية ترجعها.",
+    },
 }
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")

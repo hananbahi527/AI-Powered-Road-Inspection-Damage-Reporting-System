@@ -53,8 +53,22 @@ from app import geolocate
 from app.detection.detector import ImageInputError, ModelLoadError, ModelWeightsError
 from app.i18n import DEFAULT_LANGUAGE, LANGUAGES, is_rtl, t
 from app.notifications import notify_new_report, specialists_prepared
+from app import storage
 from app.reporting import logic
+from app.reporting.clusters_view import render_clusters
 from app.reporting.defects_view import render_defects
+from app.reporting.photos import prepare_photo
+from app.reporting.report_view import (
+    OPEN_KEY,
+    friendly_name,
+    render_report_page,
+)
+from app.reporting.ui import (
+    block as _block,
+    card_head as _card_head,
+    direction as _direction,
+    html as _html,
+)
 
 # Where the pick map opens before anything is chosen, and how close it starts.
 PICK_MAP_CENTER = (30.0444, 31.2357)
@@ -462,29 +476,8 @@ def _style(lang: str) -> None:
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 
-def _direction(lang: str) -> str:
-    return "rtl" if is_rtl(lang) else "ltr"
-
-
-def _html(markup: str) -> None:
-    st.markdown(markup, unsafe_allow_html=True)
-
-
-def _block(text: str, lang: str, size: str = "1.05rem") -> None:
-    """A paragraph that follows the page direction instead of the widget's."""
-    st.markdown(
-        f"<div dir='{_direction(lang)}' style='font-size:{size};line-height:1.7'>{text}</div>",
-        unsafe_allow_html=True,
-    )
-
-
 def _yes_no(flag: bool, lang: str) -> str:
     return t("common.yes" if flag else "common.no", lang)
-
-
-def _card_head(title: str, side: str = "") -> str:
-    side_html = f'<span class="mt-side">{escape(side)}</span>' if side else ""
-    return f'<div class="mt-card-head"><h3>{escape(title)}</h3>{side_html}</div>'
 
 
 def _eyebrow(text: str, lang: str) -> str:
@@ -569,6 +562,7 @@ def run_detection(uploaded, lang: str) -> dict | None:
         "payload": result.to_dict(),
         "annotated": result.annotated_image_path,
         "source": str(source),
+        "data": data,
         "name": uploaded.name,
     }
     st.session_state["detection"] = cached
@@ -576,119 +570,39 @@ def run_detection(uploaded, lang: str) -> dict | None:
     return cached
 
 
-def detection_rows(payload: dict, lang: str) -> list[dict]:
-    rows = []
-    for index, detection in enumerate(payload.get("detections") or [], start=1):
-        confidence = detection.get("confidence")
-        box = detection.get("bbox") or {}
-        rows.append(
-            {
-                t("report.table.no", lang): index,
-                t("report.table.type", lang): detection.get("class_name") or "—",
-                t("report.table.confidence", lang): (
-                    f"{float(confidence) * 100:.0f}%" if confidence is not None else "—"
-                ),
-                t("report.table.box", lang): (
-                    f"{box.get('x1')}, {box.get('y1')} → {box.get('x2')}, {box.get('y2')}"
-                    if box
-                    else "—"
-                ),
-            }
-        )
-    return rows
-
-
-def _friendly_name(class_name: str, lang: str) -> str:
-    """Plain name for one model class: the damage family, in the reader's language."""
-    family = logic.damage_family(class_name)
-    return t(f"type.{family}", lang) if family else t("type.unknown", lang)
-
-
-def detections_table_html(payload: dict, lang: str) -> str:
-    """The detections a citizen can read: what it is, where it is, how sure."""
-    rows = payload.get("detections") or []
-    if not rows:
-        return ""
-    width = int(payload.get("image_width") or 0)
-    height = int(payload.get("image_height") or 0)
-    head = (
-        f"<tr><th>{escape(t('report.table.type', lang))}</th>"
-        f"<th>{escape(t('report.table.where', lang))}</th>"
-        f"<th style='text-align:end'>{escape(t('report.table.confidence', lang))}</th></tr>"
-    )
-    body = []
-    for detection in rows:
-        confidence = detection.get("confidence")
-        confidence_text = f"{float(confidence) * 100:.0f}%" if confidence is not None else "—"
-        name = escape(_friendly_name(str(detection.get("class_name") or ""), lang))
-        where = escape(
-            logic.position_text(
-                detection.get("bbox") or {}, width, height, lang, short=True
-            )
-        )
-        body.append(
-            "<tr>"
-            f"<td><span class='mt-type'><span class='mt-dot'></span>{name}</span></td>"
-            f"<td class='mt-box'>{where}</td>"
-            f"<td class='mt-num'>{escape(confidence_text)}</td>"
-            "</tr>"
-        )
-    return (
-        f"<table class='mt-table mt-table-detect' dir='{_direction(lang)}'><thead>{head}</thead>"
-        f"<tbody>{''.join(body)}</tbody></table>"
-    )
-
-
-def raw_detections_table_html(payload: dict, lang: str) -> str:
-    """The raw model output, for anyone who wants the class code and the pixel box."""
-    rows = payload.get("detections") or []
-    if not rows:
-        return ""
-    label_type = escape(t("report.table.type", lang), quote=True)
-    label_conf = escape(t("report.table.confidence", lang), quote=True)
-    label_box = escape(t("report.table.box", lang), quote=True)
-    head = (
-        f"<tr><th>{label_type}</th>"
-        f"<th style='text-align:end'>{label_conf}</th>"
-        f"<th style='text-align:end'>{label_box}</th></tr>"
-    )
-    body = []
-    for detection in rows:
-        confidence = detection.get("confidence")
-        box = detection.get("bbox") or {}
-        confidence_text = f"{float(confidence) * 100:.0f}%" if confidence is not None else "—"
-        box_text = (
-            f"{box.get('x1')}, {box.get('y1')} → {box.get('x2')}, {box.get('y2')}" if box else "—"
-        )
-        name = escape(str(detection.get("class_name") or "—"))
-        body.append(
-            "<tr>"
-            f"<td data-label='{label_type}'>"
-            f"<span class='mt-type'><span class='mt-dot'></span><code>{name}</code></span></td>"
-            f"<td class='mt-num' data-label='{label_conf}'>{escape(confidence_text)}</td>"
-            f"<td class='mt-box' data-label='{label_box}'>{escape(box_text)}</td>"
-            "</tr>"
-        )
-    return (
-        f"<table class='mt-table mt-table-raw' dir='{_direction(lang)}'><thead>{head}</thead>"
-        f"<tbody>{''.join(body)}</tbody></table>"
-    )
-
-
 # --- Saving --------------------------------------------------------------
+def _stored_photo(data: bytes | None) -> tuple[bytes | None, str]:
+    """Shrink the photo before it is stored; keep it as it came if that fails."""
+    if not data:
+        return None, "image/jpeg"
+    try:
+        return prepare_photo(data)
+    except Exception:
+        return data, "image/jpeg"
+
+
 def save_report(
     payload: dict,
-    source_path: str,
+    detection: dict,
     latitude: float,
     longitude: float,
     matches: list,
     comment: str = "",
 ) -> dict:
-    """Store the photo and the report through database.py; returns the saved row."""
+    """Store the photo and the report through database.py; returns the saved row.
+
+    The picture goes into the database with the report (so the two can never be
+    separated by a restart), and a copy stays on disk for a local run.
+    """
+    source_path = detection["source"]
     IMAGES_DIR.mkdir(parents=True, exist_ok=True)
     stored = IMAGES_DIR / Path(source_path).name
-    if not stored.exists():
-        shutil.copyfile(source_path, stored)
+    try:
+        if not stored.exists():
+            shutil.copyfile(source_path, stored)
+    except OSError:
+        stored = Path(source_path)
+    image_bytes, image_mime = _stored_photo(detection.get("data"))
     report_data = {
         "image_path": str(stored),
         "detections": payload.get("detections") or [],
@@ -697,7 +611,7 @@ def save_report(
         "is_duplicate": bool(matches),
         "comment": comment,
     }
-    return database.create_report(report_data)
+    return database.create_report(report_data, image_bytes=image_bytes, image_mime=image_mime)
 
 
 def specialists_notice(
@@ -802,13 +716,30 @@ def _go(page: str) -> None:
     st.session_state["page_choice"] = page
 
 
+def _open_report(report_id: str) -> None:
+    """Open one report on the specialists' page."""
+    st.session_state[OPEN_KEY] = report_id
+
+
 # --- Page 1: the visitor's report ---------------------------------------
 def page_report(lang: str) -> None:
+    """The citizen's page: photo, place, send. No analysis is shown here.
+
+    The detector still runs on the photo - it is what groups the report with
+    the other reports of the same damage and warns the specialists about a
+    possible duplicate - but what it found is a specialist's tool. The citizen
+    sees that their report was received, and nothing technical.
+    """
     hero("report.title", "hero.eyebrow", "report.subtitle", lang, steps=True)
 
     ok, problem = storage_status(lang)
     if not ok:
         st.warning(t("report.storage_warning", lang, problem=problem))
+
+    saved = st.session_state.get("saved")
+    if saved:
+        _show_saved(saved, lang)
+        return
 
     upload_round = st.session_state.get("upload_round", 0)
     with st.container(key="upload-card"):
@@ -827,59 +758,17 @@ def page_report(lang: str) -> None:
         return
 
     payload = detection["payload"]
-    rows = detection_rows(payload, lang)
-    summary = logic.summarize_detections(
-        payload.get("detections") or [],
-        payload.get("image_width") or 0,
-        payload.get("image_height") or 0,
-        lang,
-    )
 
-    with st.container(key="result-card"):
-        _html(_card_head(t("result.title", lang), t("result.count", lang, n=len(rows))))
-        left, right = st.columns([1.15, 1], gap="medium")
-        with left:
-            if detection.get("annotated") and Path(detection["annotated"]).is_file():
-                st.image(detection["annotated"], use_container_width=True)
-                caption = t("report.annotated_caption", lang)
-            else:
-                st.image(detection["source"], use_container_width=True)
-                caption = t("report.original_caption", lang)
-            _html(f"<p class='mt-note' dir='{_direction(lang)}'>{escape(caption)}</p>")
-        with right:
-            _html(
-                f"<p class='mt-verdict' dir='{_direction(lang)}'>{escape(summary)}</p>"
-            )
-            chips = [f"<span class='mt-chip is-accent'>{escape(t('result.verdict_label', lang))}</span>"]
-            if rows:
-                chips.append(
-                    f"<span class='mt-chip'>{escape(t('result.count', lang, n=len(rows)))}</span>"
-                )
-                best = max(
-                    (float(item.get("confidence") or 0) for item in payload.get("detections") or []),
-                    default=0.0,
-                )
-                if best:
-                    chips.append(
-                        f"<span class='mt-chip'>{escape(t('result.best', lang, value=f'{best * 100:.0f}'))}</span>"
-                    )
-            _html(f"<div class='mt-verdict-meta' dir='{_direction(lang)}'>{''.join(chips)}</div>")
-
-        table = detections_table_html(payload, lang)
-        if table:
-            _html(table)
-            with st.expander(t("result.technical", lang)):
-                _html(raw_detections_table_html(payload, lang))
-        else:
+    with st.container(key="ready-card"):
+        _html(_card_head(t("report.photo_ready", lang)))
+        photo_column, note_column = st.columns([1, 1.1], gap="medium")
+        with photo_column:
+            st.image(detection["source"], width=320)
+        with note_column:
             _html(
                 f"<p class='mt-note' dir='{_direction(lang)}'>"
-                f"{escape(t('report.no_detection_table', lang))}</p>"
+                f"{escape(t('report.analysis_elsewhere', lang))}</p>"
             )
-
-    saved = st.session_state.get("saved")
-    if saved:
-        _show_saved(saved, lang)
-        return
 
     with st.container(key="location-card"):
         _html(_card_head(t("report.location_title", lang)))
@@ -954,7 +843,7 @@ def page_report(lang: str) -> None:
 
             try:
                 report = save_report(
-                    payload, detection["source"], latitude, longitude, matches, comment
+                    payload, detection, latitude, longitude, matches, comment
                 )
             except Exception as exc:
                 st.error(t("report.save_failed", lang, problem=str(exc)[:200]))
@@ -971,6 +860,7 @@ def page_report(lang: str) -> None:
 
 
 def _show_saved(saved: dict, lang: str) -> None:
+    """What the citizen sees after sending: received, and what happens next."""
     report = saved["report"]
     with st.container(key="saved-card"):
         st.success(t("report.saved", lang, id=logic.ltr(report.get("report_id"))))
@@ -981,42 +871,10 @@ def _show_saved(saved: dict, lang: str) -> None:
                 time=logic.ltr(logic.format_local_time(report.get("timestamp"))),
             )
         )
-
-        matches = saved.get("matches") or []
-        if matches:
-            nearest = matches[0]
-            distance = nearest["distance_meters"]
-            distance_text = t("common.under_one", lang) if distance < 1 else f"{distance:g}"
-            st.warning(
-                t(
-                    "report.duplicate_warning",
-                    lang,
-                    distance=distance_text,
-                    id=logic.ltr(nearest["report_id"]),
-                )
-            )
-            st.dataframe(
-                [
-                    {
-                        t("report.dup.nearby", lang): item["report_id"],
-                        t("report.dup.distance", lang): item["distance_meters"],
-                        t("report.dup.same_type", lang): _yes_no(
-                            bool(item["shared_families"]), lang
-                        ),
-                        t("report.dup.recorded", lang): logic.format_local_time(
-                            item["timestamp"]
-                        ),
-                    }
-                    for item in matches
-                ],
-                hide_index=True,
-            )
-        else:
-            st.caption(t("report.no_duplicate", lang))
-
         st.markdown(t("report.thanks", lang))
-
         st.caption(t("report.on_map", lang))
+        st.caption(t("report.analysis_elsewhere", lang))
+
         if st.button(t("report.new", lang)):
             st.session_state["upload_round"] = st.session_state.get("upload_round", 0) + 1
             for key in (
@@ -1119,15 +977,57 @@ def _specialists_gate(lang: str) -> bool:
     return False
 
 
+def _selected_rows(event) -> list[int]:
+    """Row indices from a selectable dataframe, on every Streamlit shape."""
+    selection = getattr(event, "selection", None)
+    if selection is None and isinstance(event, dict):
+        selection = event.get("selection")
+    if selection is None:
+        return []
+    rows = getattr(selection, "rows", None)
+    if rows is None and isinstance(selection, dict):
+        rows = selection.get("rows")
+    return [int(index) for index in (rows or [])]
+
+
+def _storage_card(lang: str) -> None:
+    """Say where the reports are kept, in words the team can act on."""
+    with st.container(key="storage-card"):
+        _html(_card_head(t("storage.title", lang)))
+        remote = database is not None and database.storage_backend() == "postgres"
+        if remote:
+            host = storage.host_of(storage.database_url()) or "remote"
+            st.caption(t("storage.postgres", lang, host=logic.ltr(host)))
+        else:
+            st.caption(t("storage.sqlite", lang))
+
+
 def page_specialists(lang: str) -> None:
     if not _specialists_gate(lang):
         return
 
+    reports, error = load_reports()
+
+    # One report, opened from either table: photo, analysis, history, undo.
+    open_id = st.session_state.get(OPEN_KEY)
+    if open_id:
+        report = next((row for row in reports if row.get("report_id") == open_id), None)
+        if report is not None:
+            render_report_page(
+                report,
+                lang,
+                image_bytes=(
+                    database.load_report_image(open_id) if database is not None else None
+                ),
+                others=[row for row in reports if row.get("report_id") != open_id],
+                defects=database.get_defects() if database is not None else [],
+            )
+            return
+        st.session_state.pop(OPEN_KEY, None)
+
     hero("spec.title", "spec.eyebrow", "spec.lede", lang)
     with st.container(key="demo-note"):
         st.caption(t("spec.demo_note", lang))
-
-    reports, error = load_reports()
 
     if error:
         st.warning(t("spec.load_error", lang, problem=error))
@@ -1155,6 +1055,8 @@ def page_specialists(lang: str) -> None:
             with st.container(key="stat-latest"):
                 st.metric(t("spec.metric.latest", lang), logic.format_local_time(latest))
 
+        _storage_card(lang)
+
         breakdown = logic.damage_type_breakdown(reports)
         with st.container(key="breakdown-card"):
             _html(
@@ -1171,23 +1073,32 @@ def page_specialists(lang: str) -> None:
 
         with st.container(key="map-card"):
             _html(_card_head(t("spec.map_title", lang), t("spec.map_side", lang)))
-            _render_map(logic.map_html(reports, lang), 520)
-            _html(
-                f"<p class='mt-note' dir='{_direction(lang)}'>"
-                f"{escape(t('spec.storage_note', lang))}</p>"
+            images = (
+                database.load_report_images([row.get("report_id") for row in reports])
+                if database is not None
+                else {}
             )
+            _render_map(logic.map_html(reports, lang, images=images), 520)
+            if database is None or database.storage_backend() != "postgres":
+                _html(
+                    f"<p class='mt-note' dir='{_direction(lang)}'>"
+                    f"{escape(t('spec.storage_note', lang))}</p>"
+                )
 
         rows = logic.report_rows(
-            reports, lang, label=lambda name: _friendly_name(name, lang)
+            reports, lang, label=lambda name: friendly_name(name, lang)
         )
         if rows:
             with st.container(key="table-card"):
                 _html(_card_head(t("spec.table_title", lang), str(len(rows))))
-                st.dataframe(
+                picked_event = st.dataframe(
                     rows,
                     hide_index=True,
                     use_container_width=True,
                     height=min(430, 40 + 35 * len(rows)),
+                    on_select="rerun",
+                    selection_mode="single-row",
+                    key="reports-table",
                     column_config={
                         t("spec.table.id", lang): st.column_config.TextColumn(
                             t("spec.table.id", lang), width="small"
@@ -1209,10 +1120,24 @@ def page_specialists(lang: str) -> None:
                         ),
                     },
                 )
+                picked = _selected_rows(picked_event)
+                if picked and 0 <= picked[0] < len(rows):
+                    chosen = rows[picked[0]].get(t("spec.table.id", lang))
+                    if chosen:
+                        st.session_state[OPEN_KEY] = str(chosen)
+                        st.rerun()
+                st.caption(t("detail.pick", lang))
 
         with st.container(key="defects-card"):
             _html(_card_head(t("defects.title", lang)))
             render_defects(lang)
+
+        render_clusters(
+            lang,
+            reports,
+            database.get_defects() if database is not None else [],
+            open_report=_open_report,
+        )
 
     if reports:
         latest_report = max(reports, key=lambda item: item.get("timestamp") or "")

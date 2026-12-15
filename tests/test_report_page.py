@@ -1,0 +1,158 @@
+"""The specialists' pages: one report with its analysis, and the areas card.
+
+These run without the model weights: they open the specialists page on a
+temporary database and check what a specialist sees and can do there.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("streamlit")
+
+import database  # noqa: E402
+
+from streamlit.testing.v1 import AppTest  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def detection(name: str) -> dict:
+    return {
+        "class_id": 3,
+        "class_name": name,
+        "confidence": 0.8,
+        "bbox": {"x1": 10, "y1": 10, "x2": 100, "y2": 100},
+    }
+
+
+def save(lat, lon, name, timestamp, comment=None) -> dict:
+    return database.create_report(
+        {
+            "image_path": f"data/reports/images/{lat}-{lon}.jpg",
+            "detections": [detection(name)],
+            "latitude": lat,
+            "longitude": lon,
+            "is_duplicate": False,
+            "timestamp": timestamp,
+            "comment": comment,
+        }
+    )
+
+
+@pytest.fixture
+def three_reports(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "matab.db")
+    first = save(30.0000, 31.0000, "D40-Pothole", "2026-12-01T10:00:00+00:00", "deep hole")
+    second = save(30.00005, 31.0000, "D40-Pothole", "2026-12-02T10:00:00+00:00")
+    third = save(31.0000, 30.0000, "D00-LongitudinalCrack", "2026-12-03T10:00:00+00:00")
+    return first, second, third
+
+
+def open_specialists(open_report: str | None = None) -> AppTest:
+    app = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=60)
+    app.session_state["specialists_unlocked"] = True
+    app.session_state["language_choice"] = "en"
+    app.session_state["page_choice"] = "specialists"
+    if open_report:
+        app.session_state["open_report"] = open_report
+    app.run()
+    return app
+
+
+def button(app: AppTest, label: str):
+    matches = [item for item in app.button if item.label == label]
+    assert matches, f"button {label!r} not found in {[b.label for b in app.button]}"
+    return matches[0]
+
+
+def test_the_report_page_shows_the_analysis_the_citizen_never_sees(three_reports):
+    first, _, _ = three_reports
+    app = open_specialists(first["report_id"])
+    assert not app.exception
+    assert app.title[0].value.startswith("Report ")
+    assert any("top confidence" in item.value for item in app.markdown)
+    assert any("D40-Pothole" in item.value for item in app.markdown)
+    assert any("deep hole" in caption.value for caption in app.caption)
+
+
+def test_the_report_page_offers_the_defect_actions(three_reports):
+    first, _, _ = three_reports
+    app = open_specialists(first["report_id"])
+    labels = [item.label for item in app.button]
+    assert "Back to all reports" in labels
+    assert "Save this move" in labels
+    # nothing has happened to this defect yet, so there is nothing to undo
+    assert "Undo this move" not in labels
+    assert any("No move yet" in caption.value for caption in app.caption)
+    # the defect's own move form is there, with the next statuses
+    assert app.selectbox[0].options == ["Verified", "Rejected"]
+
+
+def test_the_back_button_returns_to_the_list(three_reports):
+    first, _, _ = three_reports
+    app = open_specialists(first["report_id"])
+    button(app, "Back to all reports").click()
+    app.run()
+    assert not app.exception
+    assert not app.session_state.get("open_report")
+    assert app.metric[0].value == "3"
+
+
+def test_undo_from_the_report_page_puts_the_status_back(three_reports):
+    first, _, _ = three_reports
+    database.apply_defect_transition(first["defect_id"], "verified", note="looked")
+
+    app = open_specialists(first["report_id"])
+    button(app, "Undo this move").click()
+    app.run()
+
+    assert not app.exception
+    assert database.get_defect(first["defect_id"])["status"] == "new"
+
+
+def test_a_report_without_known_damage_says_it_has_no_defect(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "matab.db")
+    saved = database.create_report(
+        {
+            "image_path": "data/reports/images/none.jpg",
+            "detections": [],
+            "latitude": 30.0,
+            "longitude": 31.0,
+            "is_duplicate": False,
+            "timestamp": "2026-12-04T10:00:00+00:00",
+        }
+    )
+    app = open_specialists(saved["report_id"])
+    assert not app.exception
+    assert any("not grouped into a defect" in item.value for item in app.markdown)
+
+
+def test_the_areas_card_groups_reports_on_one_corner(three_reports):
+    app = open_specialists()
+    assert not app.exception
+    labels = [expander.label for expander in app.expander]
+    assert any(label.startswith("2 reports") for label in labels)
+    areas = [frame.value for frame in app.dataframe if "Open defects" in list(getattr(frame.value, "columns", []))]
+    assert areas and len(areas[0]) == 1
+
+
+def test_one_click_verifies_every_defect_in_an_area(three_reports):
+    first, second, third = three_reports
+    app = open_specialists()
+    button(app, "Verify every new defect here").click()
+    app.run()
+
+    assert not app.exception
+    assert database.get_defect(first["defect_id"])["status"] == "verified"
+    assert database.get_defect(third["defect_id"])["status"] == "new", (
+        "only the area that was clicked moves"
+    )
+
+
+def test_the_storage_card_says_where_reports_are_kept(three_reports, monkeypatch):
+    monkeypatch.delenv("MATAB_DATABASE_URL", raising=False)
+    app = open_specialists()
+    assert any("cleared whenever the app restarts" in caption.value for caption in app.caption)

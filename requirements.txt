@@ -14,3 +14,6 @@ pytest==8.3.4
 streamlit==1.68.0
 folium==0.20.0
 streamlit-folium==0.28.1
+# Remote storage (docs/STORAGE.md). Only used when MATAB_DATABASE_URL is set;
+# the app runs on the local SQLite file without it.
+psycopg[binary]>=3.2

@@ -38,6 +38,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 import folium
 
 from app.i18n import DEFAULT_LANGUAGE, is_rtl, t
+from app.reporting.photos import thumbnail_data_uri
 
 # --- Duplicate rule (issue #4) -------------------------------------------
 # Two reports are a possible duplicate when their coordinates are at most
@@ -245,6 +246,7 @@ def normalize_report(record: Mapping[str, Any]) -> dict[str, Any]:
         "timestamp": timestamp,
         "is_duplicate": bool(is_duplicate),
         "comment": record.get("comment"),
+        "defect_id": record.get("defect_id"),
     }
 
 
@@ -474,6 +476,7 @@ def _popup_html(
     latitude: float,
     longitude: float,
     lang: str = DEFAULT_LANGUAGE,
+    image_bytes: bytes | None = None,
 ) -> str:
     from html import escape
 
@@ -482,7 +485,11 @@ def _popup_html(
         escape(", ".join(labels)) if labels else escape(t("common.unknown_damage", lang))
     )
     confidence = _confidence_text(report["detections"])
-    thumbnail = _thumbnail_data_uri(report.get("image_path"))
+    thumbnail = (
+        thumbnail_data_uri(image_bytes)
+        if image_bytes
+        else _thumbnail_data_uri(report.get("image_path"))
+    )
     maps_url = f"https://www.google.com/maps?q={latitude:.6f},{longitude:.6f}"
     image_html = (
         f'<img src="{thumbnail}" alt="report photo" '
@@ -520,8 +527,13 @@ def build_damage_map(
     lang: str = DEFAULT_LANGUAGE,
     center: tuple[float, float] = DEFAULT_MAP_CENTER,
     zoom: int = DEFAULT_MAP_ZOOM,
+    images: Mapping[str, bytes] | None = None,
 ) -> folium.Map:
-    """Build a Folium map with one marker per report that has valid coordinates."""
+    """Build a Folium map with one marker per report that has valid coordinates.
+
+    ``images`` maps report ID to the stored photo bytes, for the popup
+    thumbnail; when it is missing, the photo is read from ``image_path``.
+    """
     points: list[tuple[dict[str, Any], float, float]] = []
     for record in reports or []:
         if not isinstance(record, Mapping):
@@ -568,7 +580,14 @@ def build_damage_map(
         folium.Marker(
             location=[latitude, longitude],
             popup=folium.Popup(
-                _popup_html(report, latitude, longitude, lang), max_width=300
+                _popup_html(
+                    report,
+                    latitude,
+                    longitude,
+                    lang,
+                    (images or {}).get(str(report.get("report_id"))),
+                ),
+                max_width=300,
             ),
             tooltip=t("map.tooltip", lang, id=report.get("report_id")),
             icon=folium.Icon(color=colour, icon="info-sign"),
@@ -582,10 +601,12 @@ def build_damage_map(
 
 
 def map_html(
-    reports: Iterable[Mapping[str, Any]] | None, lang: str = DEFAULT_LANGUAGE
+    reports: Iterable[Mapping[str, Any]] | None,
+    lang: str = DEFAULT_LANGUAGE,
+    images: Mapping[str, bytes] | None = None,
 ) -> str:
     """Rendered HTML for st.iframe (no extra Streamlit plugin needed)."""
-    return build_damage_map(reports, lang).get_root().render()
+    return build_damage_map(reports, lang, images=images).get_root().render()
 
 
 # --- Time and table rows -------------------------------------------------
