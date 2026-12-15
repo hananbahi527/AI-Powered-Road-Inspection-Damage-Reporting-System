@@ -45,6 +45,16 @@ DAMAGE_COLORS = {
     "d40-pothole": "darkred",
     "pothole": "darkred",
 }
+# Popup/tooltip shades of the marker colors, dark enough for white text.
+ACCENT_COLORS = {
+    "orange": "#b45309",
+    "red": "#c62828",
+    "darkred": "#8b1e24",
+    "gray": "#575757",
+}
+# Folium writes popups and tooltips inside JavaScript template literals, where
+# these characters are special even after HTML escaping.
+_TEMPLATE_LITERAL_ENTITIES = str.maketrans({"\\": "&#92;", "`": "&#96;", "$": "&#36;"})
 
 MAP_TILES = (
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/"
@@ -128,7 +138,7 @@ def _safe_confidence(value: Any) -> Optional[str]:
 
 
 def _format_confidence_text(report: Dict[str, Any]) -> Optional[str]:
-    """Return percentages for valid detection scores only; never echo raw input."""
+    """Return valid scores only, each with its damage type when there are several."""
     adapted = adapt_detector_report(report)
     detections = adapted.get("detections")
     if not isinstance(detections, list):
@@ -138,7 +148,8 @@ def _format_confidence_text(report: Dict[str, Any]) -> Optional[str]:
         if isinstance(detection, dict):
             score = _safe_confidence(detection.get("confidence"))
             if score is not None:
-                scores.append(score)
+                label = ", ".join(_report_damage_labels({"detections": [detection]}))
+                scores.append(f"{label or 'Unknown'} {score}" if len(detections) > 1 else score)
     return ", ".join(scores) or None
 
 
@@ -164,6 +175,73 @@ def _report_id_value(value: Any) -> str:
         except (ValueError, OverflowError):
             return "N/A"
     return "N/A"
+
+
+def _accent_color(marker_color: str) -> str:
+    return ACCENT_COLORS.get(marker_color, ACCENT_COLORS[DEFAULT_MARKER_COLOR])
+
+
+def _damage_badges(report: Dict[str, Any]) -> str:
+    """Return one colored badge per damage type."""
+    badges = []
+    for label in _report_damage_labels(report) or ["Unknown"]:
+        color = _accent_color(DAMAGE_COLORS.get(label.casefold(), DEFAULT_MARKER_COLOR))
+        badges.append(
+            f'<span style="display:inline-block;background:{color};color:#fff;'
+            'border-radius:10px;padding:1px 9px;margin:2px 4px 2px 0;'
+            f'font-size:12px;">{_safe_text(label)}</span>'
+        )
+    return "".join(badges)
+
+
+def _default_popup_html(report: Dict[str, Any], latitude: float, longitude: float) -> str:
+    """Build the report card shown when a marker is selected."""
+    accent = _accent_color(_format_damage_text(report)[1])
+    confidence = _format_confidence_text(report)
+    confidence_row = (
+        f"<b>Confidence:</b> {_safe_text(confidence)}<br>" if confidence is not None else ""
+    )
+    comment = str(report.get("comment") or "").strip()
+    comment_row = f"<b>Comment:</b> {_safe_text(comment)}<br>" if comment else ""
+    duplicate_row = (
+        '<div style="background:#fef3c7;color:#7c2d12;border-radius:6px;'
+        'padding:4px 8px;margin:6px 0;"><b>Possible duplicate report</b></div>'
+        if report.get("is_duplicate") or report.get("possible_duplicate_of")
+        else ""
+    )
+    maps_url = f"https://www.google.com/maps?q={latitude:.6f},{longitude:.6f}"
+    return f"""
+    <div style="font-family:Arial,sans-serif;font-size:13px;width:250px;line-height:1.6;color:#222222;overflow-wrap:anywhere;">
+        <div style="background:{accent};color:#fff;border-radius:6px;padding:6px 10px;margin-bottom:8px;font-size:14px;">
+            <b>Report ID:</b> {_safe_text(_report_id_value(report.get("id")))}
+        </div>
+        <b>Damage Type:</b><br>{_damage_badges(report)}<br>
+        {confidence_row}
+        <b>Created at:</b> {_safe_text(report.get("created_at"))}<br>
+        <b>Coordinates:</b> {latitude:.6f}, {longitude:.6f}<br>
+        {comment_row}
+        {duplicate_row}
+        <a href="{maps_url}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;background:#2451c7;color:#fff;text-decoration:none;border-radius:6px;padding:6px;margin-top:8px;">Open in Google Maps</a>
+    </div>
+    """
+
+
+def _default_tooltip_html(report: Dict[str, Any]) -> str:
+    """Build the short summary shown when hovering over a marker."""
+    damage_text, marker_color = _format_damage_text(report)
+    # Several scores would not line up with the sorted damage types here.
+    detections = report.get("detections")
+    has_one_detection = isinstance(detections, list) and len(detections) == 1
+    confidence = _format_confidence_text(report) if has_one_detection else None
+    confidence_text = f" ({_safe_text(confidence)})" if confidence is not None else ""
+    return (
+        '<div style="font-family:Arial,sans-serif;font-size:12px;line-height:1.5;">'
+        '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;'
+        f'margin-right:6px;background:{_accent_color(marker_color)};"></span>'
+        f"<b>{_safe_text(damage_text)}</b>{confidence_text}<br>"
+        f"Report {_safe_text(_report_id_value(report.get('id')))}<br>"
+        '<span style="color:#4b5563;">Click for details</span></div>'
+    )
 
 
 def _resolve_reports(
@@ -198,8 +276,9 @@ def build_damage_map(
     The default empty view is centered near Giza. One marker is centered at its
     coordinate; multiple markers fit the full coordinate bounds.
 
-    ``popup_html`` and ``tooltip_text`` replace the default English texts; they
-    must return HTML that is already escaped. ``layer_names`` is (street,
+    Each marker gets a styled English popup card and hover tooltip.
+    ``popup_html`` and ``tooltip_text`` replace them; they must return HTML that
+    is already escaped. ``layer_names`` is (street,
     satellite). Reports spread over at most ``same_spot_degrees`` open at street
     level instead of fitting bounds.
     """
@@ -251,41 +330,15 @@ def build_damage_map(
 
     marker_container = _map_markers(map_object, use_cluster)
     for report, latitude, longitude in valid_points:
-        report_id = report.get("id")
-        report_id_value = _report_id_value(report_id)
-        report_id_text = _safe_text(report_id_value)
-        damage_text, marker_color = _format_damage_text(report)
-        safe_damage_text = _safe_text(damage_text)
-        created_at_text = _safe_text(report.get("created_at"))
-        confidence_text = _format_confidence_text(report)
-        confidence_row = (
-            f"<b>Confidence:</b> {_safe_text(confidence_text)}<br>"
-            if confidence_text is not None
-            else ""
-        )
-        google_maps_url = (
-            "https://www.google.com/maps?q="
-            f"{latitude:.6f},{longitude:.6f}"
-        )
-        marker_popup = f"""
-        <div style="font-family: Arial, sans-serif; min-width: 200px; line-height: 1.5;">
-            <b>Report ID:</b> {report_id_text}<br>
-            <b>Damage Type:</b> {safe_damage_text}<br>
-            {confidence_row}
-            <b>Created at:</b> {created_at_text}<br>
-            <b>Coordinates:</b> {latitude:.6f}, {longitude:.6f}<br>
-            <a href="{google_maps_url}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
-        </div>
-        """
-        marker_tooltip = _safe_text(f"Report {report_id_value} - {damage_text}")
-        if popup_html is not None:
-            marker_popup = popup_html(report, latitude, longitude)
-        if tooltip_text is not None:
-            marker_tooltip = tooltip_text(report)
+        marker_color = _format_damage_text(report)[1]
+        marker_popup = (popup_html or _default_popup_html)(report, latitude, longitude)
+        marker_tooltip = (tooltip_text or _default_tooltip_html)(report)
         folium.Marker(
             location=[latitude, longitude],
-            popup=folium.Popup(marker_popup, max_width=320),
-            tooltip=folium.Tooltip(marker_tooltip),
+            popup=folium.Popup(
+                marker_popup.translate(_TEMPLATE_LITERAL_ENTITIES), max_width=320
+            ),
+            tooltip=folium.Tooltip(marker_tooltip.translate(_TEMPLATE_LITERAL_ENTITIES)),
             icon=folium.Icon(color=marker_color, icon="info-sign"),
         ).add_to(marker_container)
 
