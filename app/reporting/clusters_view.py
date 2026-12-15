@@ -155,6 +155,11 @@ def render_clusters(
                 if picked and open_report is not None:
                     index = picked[0]
                     if 0 <= index < len(ids):
+                        # Clear the tick first, so coming back to the areas card
+                        # does not reopen the same report on the next rerun.
+                        st.session_state.pop(
+                            f"cluster-table-{cluster['cluster_id'][:8]}", None
+                        )
                         open_report(ids[index])
                         st.rerun()
 

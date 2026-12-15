@@ -222,6 +222,20 @@ def report_label(report: Any) -> str:
     return f"MTB-{value:04d}"
 
 
+def report_ids(reports: Iterable[Mapping[str, Any]] | None) -> list[str]:
+    """The report_id behind each row ``report_rows`` produces, in the same order.
+
+    The table shows the short number a person reads (MTB-0007); opening a
+    report needs the id storage uses. Keeping the two lists the same length is
+    what lets a picked row open the report it names.
+    """
+    return [
+        str(record.get("report_id") or record.get("id") or "")
+        for record in reports or []
+        if isinstance(record, Mapping)
+    ]
+
+
 def parse_detections(value: Any) -> list[dict[str, Any]]:
     """Accept JSON text (as stored) or an already-parsed list."""
     if isinstance(value, (list, tuple)):

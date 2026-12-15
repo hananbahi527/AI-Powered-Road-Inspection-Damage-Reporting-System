@@ -51,13 +51,28 @@ def three_reports(tmp_path, monkeypatch):
     return first, second, third
 
 
-def open_specialists(open_report: str | None = None) -> AppTest:
+def picked(widget_key: str, row: int) -> dict:
+    """The state a selectable dataframe reports once a specialist ticks a row."""
+    return {widget_key: {"selection": {"rows": [row], "columns": [], "cells": []}}}
+
+
+def label_of(report: dict) -> str:
+    return f"MTB-{int(report['report_no']):04d}"
+
+
+def title_text(app: AppTest) -> str:
+    return " ".join(str(item.value) for item in app.title)
+
+
+def open_specialists(open_report: str | None = None, **state) -> AppTest:
     app = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=60)
     app.session_state["specialists_unlocked"] = True
     app.session_state["language_choice"] = "en"
     app.session_state["page_choice"] = "specialists"
     if open_report:
         app.session_state["open_report"] = open_report
+    for key, value in state.items():
+        app.session_state[key] = value
     app.run()
     return app
 
@@ -156,3 +171,39 @@ def test_the_storage_card_says_where_reports_are_kept(three_reports, monkeypatch
     monkeypatch.delenv("MATAB_DATABASE_URL", raising=False)
     app = open_specialists()
     assert any("cleared whenever the app restarts" in caption.value for caption in app.caption)
+
+
+def test_a_row_picked_in_all_reports_opens_that_report(three_reports):
+    """The table shows MTB-0007; picking a row must open that report anyway."""
+    first, second, third = three_reports
+    app = open_specialists(**picked("reports-table", 0))
+    assert not app.exception, [str(item.value) for item in app.exception]
+    assert label_of(third) in title_text(app), title_text(app)
+    button(app, "Back to all reports")
+    assert app.session_state["open_report"] == third["report_id"]
+
+
+def test_the_row_picked_is_the_report_opened(three_reports):
+    first, second, third = three_reports
+    app = open_specialists(**picked("reports-table", 2))
+    assert not app.exception, [str(item.value) for item in app.exception]
+    assert label_of(first) in title_text(app), title_text(app)
+
+
+def test_a_row_picked_in_an_area_opens_that_report(three_reports):
+    first, second, third = three_reports
+    area_ids = sorted([first["report_id"], second["report_id"]])
+    app = open_specialists(**picked(f"cluster-table-{area_ids[0][:8]}", 1))
+    assert not app.exception, [str(item.value) for item in app.exception]
+    expected = first if first["report_id"] == area_ids[1] else second
+    assert label_of(expected) in title_text(app), title_text(app)
+
+
+def test_back_from_a_report_leaves_the_list_on_screen(three_reports):
+    """Coming back must not reopen the report the tick is still sitting on."""
+    first, second, third = three_reports
+    app = open_specialists(**picked("reports-table", 0))
+    button(app, "Back to all reports").click().run()
+    assert not app.exception, [str(item.value) for item in app.exception]
+    assert "Specialists" in title_text(app), title_text(app)
+    assert app.session_state["open_report"] is None

@@ -1092,6 +1092,8 @@ def page_specialists(lang: str) -> None:
         rows = logic.report_rows(
             reports, lang, label=lambda name: friendly_name(name, lang)
         )
+        # The table shows MTB-0007; opening a report needs its stored id.
+        row_ids = logic.report_ids(reports)
         if rows:
             with st.container(key="table-card"):
                 _html(_card_head(t("spec.table_title", lang), str(len(rows))))
@@ -1125,9 +1127,12 @@ def page_specialists(lang: str) -> None:
                     },
                 )
                 picked = _selected_rows(picked_event)
-                if picked and 0 <= picked[0] < len(rows):
-                    chosen = rows[picked[0]].get(t("spec.table.id", lang))
+                if picked and 0 <= picked[0] < len(row_ids):
+                    chosen = row_ids[picked[0]]
                     if chosen:
+                        # Clear the tick first, so coming back to the list does
+                        # not reopen the same report on the next rerun.
+                        st.session_state.pop("reports-table", None)
                         st.session_state[OPEN_KEY] = str(chosen)
                         st.rerun()
                 st.caption(t("detail.pick", lang))

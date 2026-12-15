@@ -374,3 +374,36 @@ def test_damage_type_breakdown_puts_unknown_classes_last():
 def test_damage_type_breakdown_handles_no_reports():
     assert logic.damage_type_breakdown([]) == []
     assert logic.damage_type_breakdown(None) == []
+
+
+def test_report_ids_line_up_with_the_rows_the_table_shows():
+    """Row 3 of the table and id 3 of this list are the same report."""
+    reports = [
+        {
+            "report_id": "id-newest",
+            "report_no": 3,
+            "timestamp": "2026-12-03T10:00:00+00:00",
+            "detections": [detection()],
+            "latitude": 30.0,
+            "longitude": 31.0,
+        },
+        {
+            "report_id": "id-oldest",
+            "report_no": 1,
+            "timestamp": "2026-12-01T10:00:00+00:00",
+            "detections": [detection()],
+            "latitude": 30.0,
+            "longitude": 31.0,
+        },
+        "not a report",
+    ]
+    rows = logic.report_rows(reports, "en")
+    ids = logic.report_ids(reports)
+    assert len(rows) == len(ids) == 2
+    assert [row[logic.t("spec.table.id", "en")] for row in rows] == ["MTB-0003", "MTB-0001"]
+    assert ids == ["id-newest", "id-oldest"]
+
+
+def test_report_ids_accepts_the_id_alias_the_map_branch_uses():
+    assert logic.report_ids([{"id": "from-the-map-branch"}]) == ["from-the-map-branch"]
+    assert logic.report_ids(None) == []
