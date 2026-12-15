@@ -251,7 +251,9 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 /* --- cards --- */
 .st-key-upload-card, .st-key-result-card, .st-key-location-card, .st-key-saved-card,
 .st-key-map-card, .st-key-table-card, .st-key-breakdown-card, .st-key-empty-card,
-.st-key-defects-card{
+.st-key-defects-card, .st-key-ready-card, .st-key-storage-card, .st-key-clusters-card,
+.st-key-detail-photo, .st-key-detail-analysis, .st-key-detail-nearby,
+.st-key-detail-defect{
   background:var(--mt-surface); border:1px solid var(--mt-line); border-radius:var(--mt-radius);
   padding:1.35rem 1.4rem 1.4rem; box-shadow:var(--mt-shadow); gap:.75rem !important;
 }
@@ -610,6 +612,8 @@ def save_report(
         "longitude": longitude,
         "is_duplicate": bool(matches),
         "comment": comment,
+        "image_width": payload.get("image_width"),
+        "image_height": payload.get("image_height"),
     }
     return database.create_report(report_data, image_bytes=image_bytes, image_mime=image_mime)
 

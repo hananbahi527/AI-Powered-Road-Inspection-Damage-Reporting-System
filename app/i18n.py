@@ -571,6 +571,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "pos.short.top_right": {"en": "top right", "ar": "فوق يمين"},
     "pos.short.bottom_left": {"en": "bottom left", "ar": "تحت شمال"},
     "pos.short.bottom_right": {"en": "bottom right", "ar": "تحت يمين"},
+    "pos.short.unknown": {"en": "in the photo", "ar": "في الصورة"},
     # --- damage type names (families, for the board breakdown) ----------
     "type.D00": {"en": "Longitudinal cracks", "ar": "شروخ طولية"},
     "type.D10": {"en": "Transverse cracks", "ar": "شروخ عرضية"},

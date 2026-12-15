@@ -104,7 +104,9 @@ CREATE TABLE IF NOT EXISTS reports (
     longitude REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
     timestamp TEXT NOT NULL,
     is_duplicate INTEGER NOT NULL CHECK (is_duplicate IN (0, 1)),
-    comment TEXT
+    comment TEXT,
+    image_width INTEGER,
+    image_height INTEGER
 )
 """
 
@@ -206,6 +208,9 @@ def init_db(db_path: str | os.PathLike[str] | None = None) -> None:
             connection.execute("ALTER TABLE reports ADD COLUMN comment TEXT")
         if "defect_id" not in columns:  # databases created before defects existed
             connection.execute("ALTER TABLE reports ADD COLUMN defect_id TEXT")
+        if "image_width" not in columns:  # the photo's size, for "where in the photo"
+            connection.execute("ALTER TABLE reports ADD COLUMN image_width INTEGER")
+            connection.execute("ALTER TABLE reports ADD COLUMN image_height INTEGER")
         _backfill_defects(connection)
     _INITIALIZED.add(key)
 
@@ -227,6 +232,19 @@ def _coordinate(report: Mapping[str, Any], field: str, low: float, high: float) 
     if not math.isfinite(number) or not low <= number <= high:
         raise ReportValidationError(f"{field} must be between {low:g} and {high:g}.")
     return number
+
+
+def _dimension(value: Any) -> int | None:
+    """A photo's pixel width or height: a positive whole number, or None."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
 
 
 def _comment(value: Any) -> str | None:
@@ -307,10 +325,12 @@ def create_report(
         raise ReportValidationError("is_duplicate must be True or False.")
 
     comment = _comment(report_data.get("comment"))
+    image_width = _dimension(report_data.get("image_width"))
+    image_height = _dimension(report_data.get("image_height"))
 
     values = (
         report_id.strip(), image_path.strip(), detections_json, latitude, longitude,
-        timestamp, int(is_duplicate), comment,
+        timestamp, int(is_duplicate), comment, image_width, image_height,
     )
     init_db(db_path)
     try:
@@ -318,8 +338,8 @@ def create_report(
             connection.execute(
                 """INSERT INTO reports
                    (report_id, image_path, detections, latitude, longitude, timestamp,
-                    is_duplicate, comment)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    is_duplicate, comment, image_width, image_height)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 values,
             )
             if image_bytes:
@@ -347,7 +367,7 @@ def create_report(
         "detections": json.loads(values[2]), "latitude": values[3],
         "longitude": values[4], "timestamp": values[5],
         "is_duplicate": bool(values[6]), "comment": values[7],
-        "defect_id": defect_id,
+        "defect_id": defect_id, "image_width": values[8], "image_height": values[9],
     }
 
 
@@ -357,7 +377,8 @@ def get_all_reports(db_path: str | os.PathLike[str] | None = None) -> list[dict[
     with closing(_connect(db_path)) as connection:
         rows = connection.execute(
             "SELECT report_id, image_path, detections, latitude, longitude, timestamp, "
-            "is_duplicate, comment, defect_id FROM reports ORDER BY timestamp DESC, report_id"
+            "is_duplicate, comment, defect_id, image_width, image_height FROM reports "
+            "ORDER BY timestamp DESC, report_id"
         ).fetchall()
     return [_report_dict(row) for row in rows]
 
@@ -372,7 +393,8 @@ def get_report(
     with closing(_connect(db_path)) as connection:
         row = connection.execute(
             "SELECT report_id, image_path, detections, latitude, longitude, timestamp, "
-            "is_duplicate, comment, defect_id FROM reports WHERE report_id = ?",
+            "is_duplicate, comment, defect_id, image_width, image_height FROM reports "
+            "WHERE report_id = ?",
             (report_id,),
         ).fetchone()
     return _report_dict(row) if row is not None else None

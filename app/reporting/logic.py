@@ -247,6 +247,8 @@ def normalize_report(record: Mapping[str, Any]) -> dict[str, Any]:
         "is_duplicate": bool(is_duplicate),
         "comment": record.get("comment"),
         "defect_id": record.get("defect_id"),
+        "image_width": record.get("image_width"),
+        "image_height": record.get("image_height"),
     }
 
 
