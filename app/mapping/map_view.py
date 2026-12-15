@@ -184,6 +184,12 @@ def build_damage_map(
     reports: Optional[Union[Iterable[Dict[str, Any]], Callable[[], Iterable[Dict[str, Any]]]]] = None,
     use_cluster: bool = True,
     enable_locate: bool = True,
+    *,
+    popup_html: Optional[Callable[[Dict[str, Any], float, float], str]] = None,
+    tooltip_text: Optional[Callable[[Dict[str, Any]], str]] = None,
+    layer_names: Tuple[str, str] = ("Street Map", "Satellite Imagery"),
+    satellite_first: bool = False,
+    same_spot_degrees: float = 0.0,
 ) -> folium.Map:
     """Build a map from canonical reports or a loader for the shared data store.
 
@@ -191,6 +197,11 @@ def build_damage_map(
     repository function) is called on each build/rerun to pick up new reports.
     The default empty view is centered near Giza. One marker is centered at its
     coordinate; multiple markers fit the full coordinate bounds.
+
+    ``popup_html`` and ``tooltip_text`` replace the default English texts; they
+    must return HTML that is already escaped. ``layer_names`` is (street,
+    satellite). Reports spread over at most ``same_spot_degrees`` open at street
+    level instead of fitting bounds.
     """
     valid_points: List[Tuple[Dict[str, Any], float, float]] = []
     for report in _resolve_reports(reports):
@@ -201,7 +212,17 @@ def build_damage_map(
         if coordinates is not None:
             valid_points.append((adapted, coordinates[0], coordinates[1]))
 
-    if len(valid_points) == 1:
+    latitudes = [point[1] for point in valid_points]
+    longitudes = [point[2] for point in valid_points]
+    spread = (
+        max(max(latitudes) - min(latitudes), max(longitudes) - min(longitudes))
+        if valid_points
+        else 0.0
+    )
+    same_spot = len(valid_points) == 1 or (
+        bool(valid_points) and spread <= same_spot_degrees
+    )
+    if same_spot:
         center = [valid_points[0][1], valid_points[0][2]]
         zoom = SINGLE_MARKER_ZOOM
     else:
@@ -211,17 +232,22 @@ def build_damage_map(
     map_object = folium.Map(
         location=center,
         zoom_start=zoom,
-        tiles=MAP_TILES,
-        attr=MAP_TILES_ATTR,
+        tiles=None,
         control_scale=True,
     )
-    folium.TileLayer(
-        tiles=SATELLITE_TILES,
-        attr=SATELLITE_TILES_ATTR,
-        name="Satellite Imagery",
-        overlay=False,
-        control=True,
-    ).add_to(map_object)
+    layers = [
+        (MAP_TILES, MAP_TILES_ATTR, layer_names[0], not satellite_first),
+        (SATELLITE_TILES, SATELLITE_TILES_ATTR, layer_names[1], satellite_first),
+    ]
+    for tiles, attribution, name, visible in layers:
+        folium.TileLayer(
+            tiles=tiles,
+            attr=attribution,
+            name=name,
+            overlay=False,
+            control=True,
+            show=visible,
+        ).add_to(map_object)
 
     marker_container = _map_markers(map_object, use_cluster)
     for report, latitude, longitude in valid_points:
@@ -241,7 +267,7 @@ def build_damage_map(
             "https://www.google.com/maps?q="
             f"{latitude:.6f},{longitude:.6f}"
         )
-        popup_html = f"""
+        marker_popup = f"""
         <div style="font-family: Arial, sans-serif; min-width: 200px; line-height: 1.5;">
             <b>Report ID:</b> {report_id_text}<br>
             <b>Damage Type:</b> {safe_damage_text}<br>
@@ -251,17 +277,19 @@ def build_damage_map(
             <a href="{google_maps_url}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
         </div>
         """
-        tooltip_text = _safe_text(f"Report {report_id_value} - {damage_text}")
+        marker_tooltip = _safe_text(f"Report {report_id_value} - {damage_text}")
+        if popup_html is not None:
+            marker_popup = popup_html(report, latitude, longitude)
+        if tooltip_text is not None:
+            marker_tooltip = tooltip_text(report)
         folium.Marker(
             location=[latitude, longitude],
-            popup=folium.Popup(popup_html, max_width=320),
-            tooltip=folium.Tooltip(tooltip_text),
+            popup=folium.Popup(marker_popup, max_width=320),
+            tooltip=folium.Tooltip(marker_tooltip),
             icon=folium.Icon(color=marker_color, icon="info-sign"),
         ).add_to(marker_container)
 
-    if len(valid_points) > 1:
-        latitudes = [point[1] for point in valid_points]
-        longitudes = [point[2] for point in valid_points]
+    if len(valid_points) > 1 and not same_spot:
         bounds = [[min(latitudes), min(longitudes)], [max(latitudes), max(longitudes)]]
         if bounds[0] != bounds[1]:
             map_object.fit_bounds(bounds)
