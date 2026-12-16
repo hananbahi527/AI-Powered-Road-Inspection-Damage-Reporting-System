@@ -915,6 +915,61 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "track.col.when": {"en": "When", "ar": "امتى"},
     "track.col.move": {"en": "Change", "ar": "التغيير"},
+    # --- specialists: CSV export ----------------------------------------
+    "export.title": {"en": "Export", "ar": "تصدير"},
+    "export.caption": {
+        "en": "The two tables as CSV, for a spreadsheet, a report or the "
+        "maintenance contractor. What you narrow to here is what the file holds.",
+        "ar": "الجدولين كملف CSV، للاكسل أو لتقرير أو لمقاول الصيانة. "
+        "اللي تضيقه هنا هو اللي هيكون في الملف.",
+    },
+    "export.filter_type": {
+        "en": "Damage type (all when empty)",
+        "ar": "نوع الضرر (الكل لو فاضي)",
+    },
+    "export.filter_status": {
+        "en": "Status (all when empty)",
+        "ar": "الحالة (الكل لو فاضي)",
+    },
+    "export.counts": {
+        "en": "In the files: {reports} reports, {defects} defects.",
+        "ar": "جوه الملفات: {reports} بلاغ، {defects} عيب.",
+    },
+    "export.narrowed_by": {
+        "en": "Damage types: {names}",
+        "ar": "أنواع الضرر: {names}",
+    },
+    "export.narrowed_by_status": {
+        "en": "Statuses: {names}",
+        "ar": "الحالات: {names}",
+    },
+    "export.reports_button": {
+        "en": "Download the reports",
+        "ar": "نزّل البلاغات",
+    },
+    "export.defects_button": {
+        "en": "Download the defects",
+        "ar": "نزّل العيوب",
+    },
+    "export.yes": {"en": "Yes", "ar": "أيوه"},
+    "export.no": {"en": "No", "ar": "لأ"},
+    "export.col.report": {"en": "Report", "ar": "البلاغ"},
+    "export.col.date": {"en": "Date (Cairo)", "ar": "التاريخ (القاهرة)"},
+    "export.col.type": {"en": "Damage type", "ar": "نوع الضرر"},
+    "export.col.latitude": {"en": "Latitude", "ar": "خط العرض"},
+    "export.col.longitude": {"en": "Longitude", "ar": "خط الطول"},
+    "export.col.defect_status": {"en": "Repair status", "ar": "حالة الإصلاح"},
+    "export.col.duplicate": {"en": "Possible duplicate", "ar": "تكرار محتمل"},
+    "export.col.note": {"en": "Note", "ar": "ملاحظة"},
+    "export.col.report_id": {"en": "Report ID", "ar": "معرّف البلاغ"},
+    "export.col.defect": {"en": "Defect", "ar": "العيب"},
+    "export.col.status": {"en": "Status", "ar": "الحالة"},
+    "export.col.priority": {"en": "Priority", "ar": "الأولوية"},
+    "export.col.reports": {"en": "Reports", "ar": "البلاغات"},
+    "export.col.age": {"en": "Age (days)", "ar": "العمر (يوم)"},
+    "export.col.first": {"en": "First report", "ar": "أول بلاغ"},
+    "export.col.last": {"en": "Last report", "ar": "آخر بلاغ"},
+    "export.col.defect_id": {"en": "Defect ID", "ar": "معرّف العيب"},
     "track.no_history": {
         "en": "Nothing has changed yet: a specialist has not looked at this report so far.",
         "ar": "مفيش تغيير لسه: المختصين ما بصوش على البلاغ ده لحد دلوقتي.",
