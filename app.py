@@ -57,6 +57,7 @@ from app import storage
 from app.reporting import logic
 from app.reporting.clusters_view import render_clusters
 from app.reporting.defects_view import render_defects
+from app.reporting.export_view import render_export
 from app.reporting.import_view import render_bulk_import
 from app.reporting.photos import prepare_photo
 from app.reporting.report_view import (
@@ -254,6 +255,7 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .st-key-upload-card, .st-key-result-card, .st-key-location-card, .st-key-saved-card,
 .st-key-map-card, .st-key-table-card, .st-key-breakdown-card, .st-key-empty-card,
 .st-key-defects-card, .st-key-ready-card, .st-key-storage-card, .st-key-clusters-card,
+.st-key-export-card,
 .st-key-detail-photo, .st-key-detail-analysis, .st-key-detail-nearby,
 .st-key-detail-defect, .st-key-track-card, .st-key-track-history{
   background:var(--mt-surface); border:1px solid var(--mt-line); border-radius:var(--mt-radius);
@@ -1167,6 +1169,8 @@ def page_specialists(lang: str) -> None:
                         st.session_state[OPEN_KEY] = str(chosen)
                         st.rerun()
                 st.caption(t("detail.pick", lang))
+
+        render_export(lang, reports, database.get_defects() if database is not None else [])
 
         with st.container(key="defects-card"):
             _html(_card_head(t("defects.title", lang)))
