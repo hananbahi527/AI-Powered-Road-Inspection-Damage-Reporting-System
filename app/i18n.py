@@ -915,6 +915,20 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "track.col.when": {"en": "When", "ar": "امتى"},
     "track.col.move": {"en": "Change", "ar": "التغيير"},
+    # --- citizen: spam guard --------------------------------------------
+    "spam.blocked": {
+        "en": "Too many reports have come from this device in a short time "
+        "({limit} in a few minutes). Try again in about {minutes} minutes.",
+        "ar": "بلاغات كتيرة جاية من الجهاز ده في وقت قصير "
+        "({limit} في كام دقيقة). جرّب تاني بعد حوالي {minutes} دقيقة.",
+    },
+    "spam.blocked_hint": {
+        "en": "This only limits how many reports one device sends at once. A "
+        "report you already sent is never lost, and reporting another damaged "
+        "spot later works normally.",
+        "ar": "الحد ده على عدد البلاغات من جهاز واحد في وقت واحد بس. "
+        "أي بلاغ بعته قبل كده مش بيضيع، وتقدر تبلغ عن مكان تاني بعدين عادي.",
+    },
     # --- specialists: CSV export ----------------------------------------
     "export.title": {"en": "Export", "ar": "تصدير"},
     "export.caption": {
