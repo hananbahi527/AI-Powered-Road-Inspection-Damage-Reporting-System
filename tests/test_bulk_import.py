@@ -250,9 +250,12 @@ def test_ready_rows_are_stored_through_the_same_table_citizen_reports_use(tmp_pa
     assert summary.imported == 2
     assert summary.skipped == 0
     assert summary.failed == 0
-    rows = database.get_all_reports(db)
-    assert [row["report_no"] for row in rows] == [1, 2]
-    assert [row["comment"] for row in rows] == ["deep hole", None]
+    # The table comes back newest first, so key the rows by their number rather
+    # than trusting the order two reports saved in the same second come back in.
+    rows = {row["report_no"]: row for row in database.get_all_reports(db)}
+    assert sorted(rows) == [1, 2]
+    assert rows[1]["comment"] == "deep hole"
+    assert rows[2]["comment"] is None
     assert [summary.rows[0].label, summary.rows[1].label] == ["MTB-0001", "MTB-0002"]
 
 
@@ -261,8 +264,8 @@ def test_a_row_with_a_type_and_no_photo_keeps_its_type(tmp_path):
 
     bi.run_import(two_ready_rows(), create_report=lambda payload, **kw: stored(db, payload, **kw))
 
-    detections = database.get_all_reports(db)[0]["detections"]
-    assert detections == [
+    first = {row["report_no"]: row for row in database.get_all_reports(db)}[1]
+    assert first["detections"] == [
         {"class_name": "D40", "confidence": None, "bbox": None, "source": "declared"}
     ]
 
