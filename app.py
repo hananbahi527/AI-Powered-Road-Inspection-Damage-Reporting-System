@@ -60,6 +60,7 @@ from app.reporting.defects_view import render_defects
 from app.reporting.export_view import render_export
 from app.reporting.import_view import render_bulk_import
 from app.reporting.photos import prepare_photo
+from app.reporting import spam_guard
 from app.reporting.report_view import (
     OPEN_KEY,
     friendly_name,
@@ -869,6 +870,11 @@ def page_report(lang: str) -> None:
             if not ok:
                 st.error(t("report.save_failed", lang, problem=problem))
                 return
+            # Too many reports from one device in a short time is spam; the
+            # message says how long to wait. Nothing about the report's content
+            # is looked at, so a second report of another pothole counts the same.
+            if spam_guard.blocked(lang):
+                return
 
             existing, _ = load_reports()
             candidate = {
@@ -886,6 +892,7 @@ def page_report(lang: str) -> None:
                 st.error(t("report.save_failed", lang, problem=str(exc)[:200]))
                 return
 
+            spam_guard.note_sent()
             results = notify_new_report(report, config.settings(), lang)
             st.session_state["saved"] = {
                 "report": report,
