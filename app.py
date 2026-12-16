@@ -64,6 +64,7 @@ from app.reporting.report_view import (
     friendly_name,
     render_report_page,
 )
+from app.reporting.track_view import render_track_page
 from app.reporting.ui import (
     block as _block,
     card_head as _card_head,
@@ -191,7 +192,7 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 [data-testid="stCaptionContainer"] p{ color:var(--mt-ink-3); font-size:.82rem; line-height:1.55; }
 
 /* --- page wrappers: the citizen page reads as a form, the board as a board --- */
-.st-key-page-report{ max-width:900px; margin:0 auto; gap:1.15rem !important; }
+.st-key-page-report, .st-key-page-track{ max-width:900px; margin:0 auto; gap:1.15rem !important; }
 .st-key-page-specialists{ max-width:100%; gap:1.15rem !important; }
 
 /* --- sidebar --- */
@@ -254,7 +255,7 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .st-key-map-card, .st-key-table-card, .st-key-breakdown-card, .st-key-empty-card,
 .st-key-defects-card, .st-key-ready-card, .st-key-storage-card, .st-key-clusters-card,
 .st-key-detail-photo, .st-key-detail-analysis, .st-key-detail-nearby,
-.st-key-detail-defect{
+.st-key-detail-defect, .st-key-track-card, .st-key-track-history{
   background:var(--mt-surface); border:1px solid var(--mt-line); border-radius:var(--mt-radius);
   padding:1.35rem 1.4rem 1.4rem; box-shadow:var(--mt-shadow); gap:.75rem !important;
 }
@@ -444,7 +445,7 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 """
 
 RTL_CSS = """
-[data-testid="stSidebarUserContent"], .st-key-page-report, .st-key-page-specialists{ direction:rtl; }
+[data-testid="stSidebarUserContent"], .st-key-page-report, .st-key-page-specialists, .st-key-page-track{ direction:rtl; }
 [data-testid="stSidebar"]{ border-right:0; border-left:1px solid var(--mt-line); }
 [data-testid="stMainBlockContainer"] :is(h1,h2,h3,h4,h5,h6){ text-align:right !important; line-height:1.45; }
 [data-testid="stMainBlockContainer"] h1{ font-size:1.85rem; line-height:1.85 !important; letter-spacing:0 !important; margin:0 0 .5rem; }
@@ -1217,9 +1218,15 @@ def main() -> None:
     if lang not in LANGUAGES:
         lang = DEFAULT_LANGUAGE
 
-    # ?page=specialists opens the map directly, handy for a projector or a link.
+    # ?page=specialists opens the map directly, handy for a projector or a link;
+    # ?page=track opens the citizen's lookup page the same way.
     wanted = str(st.query_params.get("page", "")).strip().lower()
-    start = 1 if wanted in {"specialists", "map", "dashboard"} else 0
+    if wanted in {"specialists", "map", "dashboard"}:
+        start = 1
+    elif wanted == "track":
+        start = 2
+    else:
+        start = 0
 
     with st.sidebar:
         _style(lang)
@@ -1239,20 +1246,23 @@ def main() -> None:
         st.divider()
         page = st.radio(
             t("common.page", lang),
-            ["report", "specialists"],
+            ["report", "specialists", "track"],
             index=start,
-            format_func=lambda code: t(
-                "nav.report" if code == "report" else "nav.specialists", lang
-            ),
+            format_func=lambda code: t(f"nav.{code}", lang),
             key="page_choice",
         )
         st.divider()
         st.caption(t("sidebar.note", lang))
 
-    wrapper = "page-specialists" if page == "specialists" else "page-report"
+    wrapper = {
+        "specialists": "page-specialists",
+        "track": "page-track",
+    }.get(page, "page-report")
     with st.container(key=wrapper):
         if page == "specialists":
             page_specialists(lang)
+        elif page == "track":
+            render_track_page(lang)
         else:
             page_report(lang)
 
