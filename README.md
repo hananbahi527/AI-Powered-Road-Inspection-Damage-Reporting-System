@@ -5,7 +5,6 @@
 
 <p align="center">
   <a href="https://github.com/hananbahi527/AI-Powered-Road-Inspection-Damage-Reporting-System">
-    <img src="https://img.shields.io/badge/Project-Matab-102A3A?style=for-the-badge" alt="Matab" />
   </a>
   <img src="https://img.shields.io/badge/Status-Under%20Development-D97706?style=for-the-badge" alt="Under Development" />
   <img src="https://img.shields.io/badge/Focus-Sustainable%20Infrastructure-16866A?style=for-the-badge" alt="Sustainable Infrastructure" />
