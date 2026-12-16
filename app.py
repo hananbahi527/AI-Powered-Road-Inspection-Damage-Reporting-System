@@ -57,6 +57,7 @@ from app import storage
 from app.reporting import logic
 from app.reporting.clusters_view import render_clusters
 from app.reporting.defects_view import render_defects
+from app.reporting.import_view import render_bulk_import
 from app.reporting.photos import prepare_photo
 from app.reporting.report_view import (
     OPEN_KEY,
@@ -573,6 +574,35 @@ def run_detection(uploaded, lang: str) -> dict | None:
 
 
 # --- Saving --------------------------------------------------------------
+# Set once when the model cannot be loaded, so a batch of photos does not
+# retry the download for every row.
+_IMPORT_DETECTION_PROBLEM = ""
+
+
+def import_detection(data: bytes, name: str) -> dict:
+    """Detect on one imported photo. Raises when the detector cannot run.
+
+    A row whose photo cannot be analysed is still imported; the batch reports
+    the failure and keeps the row's place, type and note.
+    """
+    global _IMPORT_DETECTION_PROBLEM
+    if _IMPORT_DETECTION_PROBLEM:
+        raise RuntimeError(_IMPORT_DETECTION_PROBLEM)
+    try:
+        weights = model_weights()
+    except Exception as exc:
+        _IMPORT_DETECTION_PROBLEM = f"{type(exc).__name__}: {exc}"[:200]
+        raise
+    suffix = Path(name or "photo.jpg").suffix.lower()
+    if suffix not in {".jpg", ".jpeg", ".png"}:
+        suffix = ".jpg"
+    folder = Path(tempfile.mkdtemp(prefix="matab-import-"))
+    source = folder / f"import{suffix}"
+    source.write_bytes(data)
+    result = detect_road_damage(source, model_path=weights, output_dir=str(ANNOTATED_DIR))
+    return result.to_dict()
+
+
 def _stored_photo(data: bytes | None) -> tuple[bytes | None, str]:
     """Shrink the photo before it is stored; keep it as it came if that fails."""
     if not data:
@@ -1147,6 +1177,10 @@ def page_specialists(lang: str) -> None:
             database.get_defects() if database is not None else [],
             open_report=_open_report,
         )
+
+    render_bulk_import(
+        lang, detect=import_detection, image_dir=IMAGES_DIR
+    )
 
     if reports:
         latest_report = max(reports, key=lambda item: item.get("timestamp") or "")
