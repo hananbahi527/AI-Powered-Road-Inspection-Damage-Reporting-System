@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <sub>Beginner-friendly MVP stack:</sub><br />
+ 
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11 or later" /></a>
   <a href="https://docs.ultralytics.com/"><img src="https://img.shields.io/badge/AI-YOLO-8A2BE2?logoColor=white" alt="YOLO" /></a>
   <a href="https://opencv.org/"><img src="https://img.shields.io/badge/Computer%20Vision-OpenCV-5C3EE8?logo=opencv&logoColor=white" alt="OpenCV" /></a>
