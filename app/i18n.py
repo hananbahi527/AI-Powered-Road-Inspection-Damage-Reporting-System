@@ -861,6 +861,64 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "Reading XLSX needs the openpyxl package. Export the sheet as CSV instead.",
         "ar": "قراية XLSX محتاجة مكتبة openpyxl. صدّر الشيت CSV واستورده.",
     },
+    # --- citizen: track one report --------------------------------------
+    "nav.track": {"en": "Track a report", "ar": "تابع بلاغك"},
+    "track.title": {"en": "Track your report", "ar": "تابع بلاغك"},
+    "track.eyebrow": {"en": "Citizen tracking", "ar": "متابعة البلاغ"},
+    "track.lede": {
+        "en": "Type the number you were given when you sent the report. No account, no "
+        "password.",
+        "ar": "اكتب الرقم اللي ظهرلك لما بعت البلاغ. مفيش حساب ولا باسورد.",
+    },
+    "track.number_label": {"en": "Report number", "ar": "رقم البلاغ"},
+    "track.number_placeholder": {
+        "en": "MTB-0007",
+        "ar": "مثال: MTB-0007",
+    },
+    "track.button": {"en": "Show my report", "ar": "وريني بلاغي"},
+    "track.invalid": {
+        "en": "That does not look like a report number. Try something like MTB-0007.",
+        "ar": "ده مش شكل رقم بلاغ. جرّب حاجة زي MTB-0007.",
+    },
+    "track.not_found": {
+        "en": "There is no report with the number {number}.",
+        "ar": "مفيش بلاغ بالرقم {number}.",
+    },
+    "track.not_found_hint": {
+        "en": "Check the number on the screen that appeared after you sent the report.",
+        "ar": "اتأكد من الرقم اللي كان في الشاشة اللي ظهرت بعد ما بعت البلاغ.",
+    },
+    "track.where_number": {
+        "en": "The number is shown once the report is sent, and it never changes.",
+        "ar": "الرقم بيظهر بعد ما البلاغ يتبعت، وما بيتغيّرش.",
+    },
+    "track.found_title": {"en": "Report {number}", "ar": "البلاغ {number}"},
+    "track.status.waiting": {
+        "en": "Waiting for a specialist",
+        "ar": "مستني مختص",
+    },
+    "track.status_line": {
+        "en": "Where it stands: {status}",
+        "ar": "واقف فين: {status}",
+    },
+    "track.field.date": {"en": "Sent", "ar": "اتبعت"},
+    "track.field.type": {"en": "What was found", "ar": "اللي اتلقى"},
+    "track.field.place": {"en": "Place", "ar": "المكان"},
+    "track.field.note": {"en": "Your note", "ar": "ملاحطتك"},
+    "track.open_map": {
+        "en": "Open the place on a map",
+        "ar": "افتح المكان على الخريطة",
+    },
+    "track.history_title": {
+        "en": "What happened so far",
+        "ar": "اللي حصل لحد دلوقتي",
+    },
+    "track.col.when": {"en": "When", "ar": "امتى"},
+    "track.col.move": {"en": "Change", "ar": "التغيير"},
+    "track.no_history": {
+        "en": "Nothing has changed yet: a specialist has not looked at this report so far.",
+        "ar": "مفيش تغيير لسه: المختصين ما بصوش على البلاغ ده لحد دلوقتي.",
+    },
 }
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
