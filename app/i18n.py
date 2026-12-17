@@ -15,6 +15,10 @@ import re
 from typing import Any
 
 LANGUAGES: dict[str, str] = {"en": "English", "ar": "العربية"}
+# The two labels of the EN / عربي switch. Each language names itself, so these
+# words are the same whichever language the page is in, which is why they are
+# not part of STRINGS (whose Arabic must differ from its English).
+SWITCH_LABELS: dict[str, str] = {"en": "EN", "ar": "عربي"}
 DEFAULT_LANGUAGE = "en"
 RTL_LANGUAGES = {"ar"}
 
@@ -30,7 +34,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "صوّر الضرر اللي في الطريق، وإحنا نحدده ونحفظ مكانه في بلاغ.",
     },
     "sidebar.language": {"en": "Language", "ar": "اللغة"},
-    "sidebar.note": {
+    "footer.note": {
         "en": "Detection: YOLOv8s trained on RDD2022. The location is picked on the map.",
         "ar": "الكشف بموديل YOLOv8s مدرّب على RDD2022. المكان بيتحدد على الخريطة.",
     },
@@ -198,8 +202,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "مفيش بلاغ قريب بنفس نوع الضرر. البلاغ اتحفظ كبلاغ جديد.",
     },
     "report.on_map": {
-        "en": "This report is now on the Specialists page in the sidebar.",
-        "ar": "البلاغ ظاهر دلوقتي على لوحة المختصين في القائمة الجانبية.",
+        "en": "This report is now on the specialists' dashboard.",
+        "ar": "البلاغ ظاهر دلوقتي على لوحة المختصين.",
     },
     "report.new": {"en": "New report", "ar": "بلاغ جديد"},
     # --- specialists page -----------------------------------------------

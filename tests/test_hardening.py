@@ -65,12 +65,11 @@ def stubbed_detector(monkeypatch):
     )
 
 
-def new_app(monkeypatch, tmp_path, page: str = "report", lang: str = "en") -> AppTest:
+def new_app(monkeypatch, tmp_path, lang: str = "en") -> AppTest:
     monkeypatch.setenv("MATAB_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "matab.db")
     app = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=90)
     app.session_state["language_choice"] = lang
-    app.session_state["page_choice"] = page
     app.run()
     return app
 

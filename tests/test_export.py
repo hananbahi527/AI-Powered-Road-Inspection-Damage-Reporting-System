@@ -18,6 +18,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 from app.reporting import export  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+SPECIALISTS_PAGE = "views/specialists.py"
 
 
 def detection(name: str = "D40-Pothole") -> dict:
@@ -229,9 +230,8 @@ def open_specialists(tmp_path, monkeypatch, lang: str = "en") -> AppTest:
     app = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=60)
     app.session_state["specialists_unlocked"] = True
     app.session_state["language_choice"] = lang
-    app.session_state["page_choice"] = "specialists"
     app.run()
-    return app
+    return app.switch_page(SPECIALISTS_PAGE).run()
 
 
 def test_the_export_card_is_on_the_specialists_page_and_counts_what_it_will_write(

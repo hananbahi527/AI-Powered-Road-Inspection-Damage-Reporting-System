@@ -95,7 +95,7 @@ def build_message(report: Mapping[str, Any], lang: str = DEFAULT_LANGUAGE) -> st
     note = str(report.get("comment") or "").strip()
     if note:
         lines.append(t("notify.msg_comment", lang, comment=note))
-    lines.append(t("notify.msg_link", lang, url=APP_URL + "/?page=specialists"))
+    lines.append(t("notify.msg_link", lang, url=APP_URL + "/specialists"))
     return "\n".join(lines)
 
 

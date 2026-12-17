@@ -18,6 +18,7 @@ import database  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+SPECIALISTS_PAGE = "views/specialists.py"
 
 
 def detection(name: str) -> dict:
@@ -55,9 +56,8 @@ def open_specialists(lang: str = "en") -> AppTest:
     app = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=60)
     app.session_state["specialists_unlocked"] = True
     app.session_state["language_choice"] = lang
-    app.session_state["page_choice"] = "specialists"
     app.run()
-    return app
+    return app.switch_page(SPECIALISTS_PAGE).run()
 
 
 def defects_table(app: AppTest):
@@ -86,8 +86,19 @@ def test_a_defect_is_ranked_above_a_single_report_of_another_type(two_defects):
 
 def test_a_specialist_moves_a_defect_and_the_history_records_it(two_defects):
     app = open_specialists()
-    app.selectbox[0].select("verified").run()
-    app.button[0].click().run()
+    # By the defect's own key, not by position: the card lists every defect and
+    # the page carries the EN / عربي switch first.
+    box = [item for item in app.selectbox if two_defects in (item.key or "")]
+    assert box, f"no move box for {two_defects}: {[s.key for s in app.selectbox]}"
+    box[0].select("verified").run()
+    move = [
+        item
+        for item in app.button
+        if item.label == "Save this move"
+        and two_defects in str(getattr(item.proto, "form_id", ""))
+    ]
+    assert move, f"no move button for {two_defects}"
+    move[0].click().run()
 
     assert not app.exception
     assert database.get_defect(two_defects)["status"] == "verified"

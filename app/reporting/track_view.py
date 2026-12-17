@@ -105,7 +105,9 @@ def _report_card(report: dict[str, Any], defect: dict[str, Any] | None, events, 
 
 def render_track_page(lang: str) -> None:
     """The page: a number, and what happened to that report."""
-    with st.container(key="hero"):
+    # Its own key: the lookup shares the citizen page with the report flow,
+    # and two containers with the same key would not render.
+    with st.container(key="track-hero"):
         html(
             f'<div class="mt-eyebrow" dir="{direction(lang)}">'
             f'<span class="mt-dot"></span>{escape(t("track.eyebrow", lang))}</div>'

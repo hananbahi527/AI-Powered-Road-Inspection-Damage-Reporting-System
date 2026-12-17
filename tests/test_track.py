@@ -119,7 +119,6 @@ def open_track(tmp_path, monkeypatch) -> AppTest:
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "matab.db")
     app = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=60)
     app.session_state["language_choice"] = "en"
-    app.session_state["page_choice"] = "track"
     app.run()
     return app
 
@@ -135,7 +134,8 @@ def test_the_page_asks_for_the_number_and_nothing_else(tmp_path, monkeypatch):
     app = open_track(tmp_path, monkeypatch)
 
     assert not app.exception
-    assert app.title[0].value == "Track your report"
+    # The lookup lives on the citizen page, in its own tab.
+    assert "Track your report" in [item.value for item in app.title]
     assert app.text_input[0].label == "Report number"
 
 
@@ -198,7 +198,6 @@ def test_the_page_speaks_arabic_too(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "matab.db")
     app = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=60)
     app.session_state["language_choice"] = "ar"
-    app.session_state["page_choice"] = "track"
     app.run()
 
     assert not app.exception

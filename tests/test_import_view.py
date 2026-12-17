@@ -18,6 +18,7 @@ import database  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+SPECIALISTS_PAGE = "views/specialists.py"
 
 TABLE_LABEL = "Batch file (CSV or XLSX)"
 
@@ -48,9 +49,8 @@ def open_specialists(lang: str = "en") -> AppTest:
     app = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=60)
     app.session_state["specialists_unlocked"] = True
     app.session_state["language_choice"] = lang
-    app.session_state["page_choice"] = "specialists"
     app.run()
-    return app
+    return app.switch_page(SPECIALISTS_PAGE).run()
 
 
 def uploader(app: AppTest, label: str):

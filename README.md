@@ -39,7 +39,7 @@
 - **Storage.** Each report is saved to a SQLite file (`matab.db`): id, timestamp, image reference, detections as JSON, latitude, longitude, duplicate flag and comment.
 - **Specialists page.** A map of saved reports, a table with the comment column, a damage breakdown, and a duplicate warning for reports within 25 m that share a damage type. The page asks for an access code.
 - **Notification preview.** The specialist message is assembled and shown on the page. It is not sent.
-- **Languages.** English by default, Arabic selectable in the sidebar, with a right-to-left layout.
+- **Languages.** English by default, Arabic one click away on the EN / عربي switch at the top of either page, with a right-to-left layout.
 
 ## Demo limits
 

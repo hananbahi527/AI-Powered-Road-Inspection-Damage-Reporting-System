@@ -17,6 +17,7 @@ import database  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+SPECIALISTS_PAGE = "views/specialists.py"
 
 
 def detection(name: str) -> dict:
@@ -68,13 +69,12 @@ def open_specialists(open_report: str | None = None, **state) -> AppTest:
     app = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=60)
     app.session_state["specialists_unlocked"] = True
     app.session_state["language_choice"] = "en"
-    app.session_state["page_choice"] = "specialists"
     if open_report:
         app.session_state["open_report"] = open_report
     for key, value in state.items():
         app.session_state[key] = value
     app.run()
-    return app
+    return app.switch_page(SPECIALISTS_PAGE).run()
 
 
 def button(app: AppTest, label: str):

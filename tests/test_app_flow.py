@@ -25,6 +25,7 @@ from PIL import Image  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+SPECIALISTS_PAGE = "views/specialists.py"
 WEIGHTS = REPO_ROOT / "models" / "road_damage_yolov8s.pt"
 SAMPLE = Path("/tmp/norway_road_test.jpg")
 
@@ -56,16 +57,17 @@ def button(app: AppTest, label: str):
     return matches[0]
 
 
-def sidebar_radio(app: AppTest, key: str):
-    matches = [item for item in app.sidebar.radio if item.key == key]
-    assert matches, f"sidebar radio {key!r} not found"
+def language_switch(app: AppTest, code: str):
+    """The EN / عربي button at the top of either page."""
+    matches = [item for item in app.button if item.key == f"lang-{code}"]
+    assert matches, f"no {code!r} language button in {[b.label for b in app.button]}"
     return matches[0]
 
 
 def test_english_is_the_default_language(monkeypatch, tmp_path):
     app = new_app(monkeypatch, tmp_path)
     assert not app.exception
-    assert sidebar_radio(app, "language_choice").value == "en"
+    assert language_switch(app, "en").label == "EN"
     assert app.title[0].value == "Report road damage"
     assert any("No account" in item.value for item in app.markdown)
 
@@ -140,8 +142,7 @@ def test_full_report_flow(monkeypatch, tmp_path):
     #    report page - photo, detections, nearby reports and all
     second = new_app(monkeypatch, tmp_path)
     second.session_state["specialists_unlocked"] = True
-    sidebar_radio(second, "page_choice").set_value("specialists")
-    second.run()
+    second.switch_page(SPECIALISTS_PAGE).run()
     assert not second.exception
     assert len(database.get_all_reports()) == 2
     table = str(second.dataframe[0].value)
@@ -171,7 +172,7 @@ def test_switching_to_arabic_rerenders_without_repeating_the_detection(monkeypat
     app.run()
     digest = app.session_state["detection"]["digest"]
 
-    sidebar_radio(app, "language_choice").set_value("ar")
+    language_switch(app, "ar").click()
     app.run()
     assert not app.exception
     assert app.title[0].value == "بلّغ عن ضرر في الطريق"
@@ -179,7 +180,7 @@ def test_switching_to_arabic_rerenders_without_repeating_the_detection(monkeypat
     # the same photo is still on screen: the model did not run again
     assert app.session_state["detection"]["digest"] == digest
 
-    sidebar_radio(app, "language_choice").set_value("en")
+    language_switch(app, "en").click()
     app.run()
     assert app.title[0].value == "Report road damage"
 
