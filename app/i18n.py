@@ -176,7 +176,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "اسحب الخريطة وكبّرها الأول لو الشارع مش سهل تلاقيه.",
     },
     "report.submit": {"en": "Report", "ar": "بلّغ"},
-    "report.saved": {"en": "Report saved. ID: {id}", "ar": "البلاغ اتحفظ. رقمه: {id}"},
+    "report.saved": {"en": "Report saved.", "ar": "البلاغ اتحفظ."},
+    "report.number_label": {"en": "Report number", "ar": "رقم البلاغ"},
+    "report.keep_number": {
+        "en": "Keep this number. It is how you and the specialists find the report.",
+        "ar": "احتفظ بالرقم ده. بيه انت والمختصين تلاقوا البلاغ.",
+    },
     "report.saved_at": {
         "en": "Recorded at {time} Cairo time",
         "ar": "وقت التسجيل: {time} بتوقيت القاهرة",
@@ -879,8 +884,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "اكتب الرقم اللي ظهرلك لما بعت البلاغ. مفيش حساب ولا باسورد.",
     },
     "track.number_label": {"en": "Report number", "ar": "رقم البلاغ"},
-    "track.number_placeholder": {
-        "en": "MTB-0007",
+    "track.number_example": {
+        "en": "Example: MTB-0007",
         "ar": "مثال: MTB-0007",
     },
     "track.button": {"en": "Show my report", "ar": "وريني بلاغي"},

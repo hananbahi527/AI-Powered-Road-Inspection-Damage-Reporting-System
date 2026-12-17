@@ -116,14 +116,20 @@ def render_track_page(lang: str) -> None:
         html(f"<p class='mt-lede' dir='{direction(lang)}'>{escape(t('track.lede', lang))}</p>")
 
     typed = st.session_state.get(NUMBER_KEY, "")
-    with st.form("track_form", border=False, clear_on_submit=False):
-        value = st.text_input(
-            t("track.number_label", lang),
-            value=typed,
-            placeholder=t("track.number_placeholder", lang),
-            key="track_input",
-        )
-        submitted = st.form_submit_button(t("track.button", lang), type="primary")
+    # No form and no placeholder here. Inside a form Streamlit prints its own
+    # "Press Enter to submit form" line over the field, and with a placeholder
+    # in the box the two texts land on top of each other. The label sits above
+    # the field, the example gets its own line, and the button submits.
+    value = st.text_input(
+        t("track.number_label", lang),
+        value=typed,
+        key="track_input",
+    )
+    html(
+        f"<p class='mt-hint' dir='{direction(lang)}'>"
+        f"{escape(t('track.number_example', lang))}</p>"
+    )
+    submitted = st.button(t("track.button", lang), type="primary")
 
     number = track.parse_report_number(value)
     if submitted:
@@ -134,7 +140,10 @@ def render_track_page(lang: str) -> None:
         report, defect, events = _load(number)
         if report is None:
             st.warning(t("track.not_found", lang, number=value))
-            html(note(t("track.not_found_hint", lang), lang))
+            html(
+                f"<p class='mt-hint' dir='{direction(lang)}'>"
+                f"{escape(t('track.not_found_hint', lang))}</p>"
+            )
             return
         _report_card(report, defect, events, lang)
         return
@@ -144,7 +153,10 @@ def render_track_page(lang: str) -> None:
         if report is not None:
             _report_card(report, defect, events, lang)
             return
-    html(note(t("track.where_number", lang), lang))
+    html(
+        f"<p class='mt-hint' dir='{direction(lang)}'>"
+        f"{escape(t('track.where_number', lang))}</p>"
+    )
 
 
 __all__ = ["render_track_page"]

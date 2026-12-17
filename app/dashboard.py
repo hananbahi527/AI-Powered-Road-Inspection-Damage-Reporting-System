@@ -274,6 +274,33 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .mt-card-head h3{ margin:0; font-size:1rem; font-weight:600; color:var(--mt-ink); letter-spacing:-.01em; }
 .mt-card-head .mt-side{ font-size:.78rem; color:var(--mt-ink-3); }
 .mt-note{ font-size:.8rem !important; color:var(--mt-ink-3) !important; line-height:1.55 !important; margin:.35rem 0 0 !important; }
+/* Lines that sit on the page gradient rather than on a card - the tracking
+   field's example and the hint under its button - carry their own soft dark
+   backing and a lighter tone: --mt-ink-3 over the sand and cream bands is only
+   about 2:1, so the line reads as a smudge there. */
+.mt-hint{
+  background:rgba(32,33,43,.86); border:1px solid var(--mt-line-soft);
+  border-radius:10px; padding:.55rem .8rem; margin:.45rem 0 0 !important;
+  color:var(--mt-ink-2) !important; font-size:.85rem !important; line-height:1.6 !important;
+}
+/* The report number once a report is sent: the one thing the citizen must keep,
+   so it gets its own block on the canvas instead of a line inside the success box. */
+.mt-receipt{
+  display:flex; flex-direction:column; gap:.3rem; align-items:flex-start;
+  background:var(--mt-canvas); border:1px solid var(--mt-accent);
+  border-radius:12px; padding:1rem 1.15rem;
+}
+.mt-receipt p.mt-receipt-label{
+  margin:0; font-size:.72rem; font-weight:600; letter-spacing:.09em;
+  text-transform:uppercase; color:var(--mt-ink-3); line-height:1.4;
+}
+.mt-receipt p.mt-receipt-number{
+  margin:0; font-family:var(--mt-mono); font-size:1.65rem; font-weight:700;
+  letter-spacing:.02em; color:var(--mt-ink); line-height:1.25;
+}
+.mt-receipt p.mt-receipt-note{
+  margin:0; font-size:.82rem; color:var(--mt-ink-2); line-height:1.5;
+}
 /* This one caption sits on the page gradient instead of on a card, so it carries
    its own soft dark backing and a lighter tone to stay readable over any band. */
 .st-key-demo-note [data-testid="stCaptionContainer"]{
@@ -803,6 +830,10 @@ def page_report(lang: str) -> None:
             type=["jpg", "jpeg", "png"],
             key=f"photo_{upload_round}",
             label_visibility="collapsed",
+            # The page's own limit, stated by the widget itself: without this
+            # the dropzone promises the server's 200 MB while the app refuses
+            # anything over MAX_UPLOAD_MB.
+            max_upload_size=MAX_UPLOAD_MB,
         )
         if uploaded is None:
             _html(empty_state(t("upload.empty_title", lang), t("upload.empty_body", lang), lang))
@@ -928,7 +959,15 @@ def _show_saved(saved: dict, lang: str) -> None:
     """What the citizen sees after sending: received, and what happens next."""
     report = saved["report"]
     with st.container(key="saved-card"):
-        st.success(t("report.saved", lang, id=logic.ltr(logic.report_label(report))))
+        _html(
+            f"<div class='mt-receipt' dir='{_direction(lang)}'>"
+            f"<p class='mt-receipt-label'>{escape(t('report.number_label', lang))}</p>"
+            f"<p class='mt-receipt-number'>"
+            f"{escape(logic.ltr(logic.report_label(report)))}</p>"
+            f"<p class='mt-receipt-note'>{escape(t('report.keep_number', lang))}</p>"
+            "</div>"
+        )
+        st.success(t("report.saved", lang))
         st.caption(
             t(
                 "report.saved_at",
