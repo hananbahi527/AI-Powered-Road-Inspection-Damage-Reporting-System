@@ -250,8 +250,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "spec.empty_cta": {"en": "Open the report page", "ar": "افتح صفحة البلاغ"},
     "spec.map_title": {"en": "Report map", "ar": "خريطة البلاغات"},
     "spec.demo_note": {
-        "en": "Demo data: these reports sit in a temporary store and are cleared when the app restarts.",
-        "ar": "بيانات تجريبية: البلاغات دي متخزنة مؤقتًا وبتتمسح لما التطبيق يعيد التشغيل.",
+        "en": "Demo data: these reports are kept in a file inside the app, so they are cleared when it restarts.",
+        "ar": "بيانات تجريبية: البلاغات دي متخزنة في ملف جوه التطبيق، فبتتمسح لما يعيد التشغيل.",
     },
     "spec.storage_note": {
         "en": "SQLite storage is local: reports survive closing and reopening the app on your machine. On the hosted demo, a server restart starts from an empty disk.",

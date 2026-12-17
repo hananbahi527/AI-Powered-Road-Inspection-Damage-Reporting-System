@@ -299,9 +299,27 @@ def _timestamp(value: Any) -> str:
     return parsed.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
+def _stored_detections(value: Any) -> list[Any]:
+    """The stored detections as a list; a damaged row reads as an empty list.
+
+    One report whose detections text is not valid JSON - a hand edit, a bad
+    import, a half-written row - must not hide every other report, so it comes
+    back as an empty list instead of raising and emptying the dashboard.
+    """
+    if isinstance(value, list):
+        return value
+    if not isinstance(value, str) or not value.strip():
+        return []
+    try:
+        decoded = json.loads(value)
+    except (TypeError, ValueError):
+        return []
+    return decoded if isinstance(decoded, list) else []
+
+
 def _report_dict(row: sqlite3.Row) -> dict[str, Any]:
     report = dict(row)
-    report["detections"] = json.loads(report["detections"])
+    report["detections"] = _stored_detections(report.get("detections"))
     report["is_duplicate"] = bool(report["is_duplicate"])
     return report
 
@@ -566,7 +584,7 @@ def _backfill_defects(connection: sqlite3.Connection) -> None:
         _assign_defect(
             connection,
             row["report_id"],
-            json.loads(row["detections"]),
+            _stored_detections(row["detections"]),
             row["latitude"],
             row["longitude"],
             row["timestamp"],

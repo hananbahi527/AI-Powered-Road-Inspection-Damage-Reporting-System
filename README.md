@@ -43,7 +43,7 @@
 
 ## Demo limits
 
-- Reports live in a SQLite file on the machine running the app. On Streamlit Community Cloud that disk is temporary, so every app restart wipes the reports and the uploaded photos.
+- Reports live in the database `MATAB_DATABASE_URL` names: the live demo uses a Neon Postgres database, so reports, defects, status changes and their photos survive restarts. With nothing set the app falls back to a SQLite file on the machine running it, and on Streamlit Community Cloud that disk is temporary, so a restart starts from an empty one.
 - The specialist notification is prepared, never sent. No mail server or bot token is configured, the addresses are placeholders, and the app says so on the page.
 - The model weights are not in the repository. The app downloads the pinned checkpoint on first use and checks its size and SHA-256 before loading it, so the first run needs network access and takes a few seconds longer.
 - Detection is a research model. It misses damage and produces false positives, and it is no substitute for a person looking at the road.
@@ -453,7 +453,7 @@ The detector component itself has no dependency on Streamlit and does not create
 |---|---|---|
 | Project definition | Define the problem, MVP, and implementation issues | In progress |
 | Damage detection | Run a pretrained model on road images | Implemented; runs on the live app |
-| Report creation and storage | Save image, detections, and validated coordinates | Implemented; SQLite, wiped on restart on Streamlit Cloud |
+| Report creation and storage | Save image, detections, and validated coordinates | Implemented; the live app uses Postgres, and each photo is stored with its report |
 | Interactive map | Display saved geolocated reports | Implemented |
 | Duplicate identification | Flag likely matches for review | Implemented; 25 m and the same damage type |
 | Integration and testing | Demonstrate the complete workflow | Working demo; see [Demo limits](#demo-limits) |

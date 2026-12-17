@@ -173,6 +173,16 @@ def test_the_storage_card_says_where_reports_are_kept(three_reports, monkeypatch
     assert any("cleared whenever the app restarts" in caption.value for caption in app.caption)
 
 
+def test_the_page_does_not_claim_remote_reports_are_cleared(three_reports, monkeypatch):
+    """With a remote database the old "temporary store" banner would be a lie."""
+    monkeypatch.setattr(database, "storage_backend", lambda: "postgres")
+    app = open_specialists()
+    assert not app.exception, [str(item.value) for item in app.exception]
+    captions = " ".join(caption.value for caption in app.caption)
+    assert "temporary store" not in captions
+    assert "cleared when the app restarts" not in captions
+
+
 def test_a_row_picked_in_all_reports_opens_that_report(three_reports):
     """The table shows MTB-0007; picking a row must open that report anyway."""
     first, second, third = three_reports

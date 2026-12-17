@@ -106,6 +106,29 @@ def test_a_report_without_a_photo_reads_as_none(tmp_path):
     assert database.report_image_mime(saved["report_id"], db_path=db) == "image/jpeg"
 
 
+def test_one_damaged_row_does_not_hide_the_other_reports(tmp_path):
+    """A row whose detections are not valid JSON reads as empty, not as a crash."""
+    import sqlite3
+
+    db = tmp_path / "matab.db"
+    good = database.create_report(payload(), db_path=db)
+    damaged = database.create_report(payload(latitude=30.5), db_path=db)
+    connection = sqlite3.connect(db)
+    connection.execute("PRAGMA ignore_check_constraints=ON")
+    connection.execute(
+        "UPDATE reports SET detections = ?, defect_id = NULL WHERE report_id = ?",
+        ("{not json", damaged["report_id"]),
+    )
+    connection.commit()
+    connection.close()
+
+    reports = {row["report_id"]: row for row in database.get_all_reports(db_path=db)}
+    assert set(reports) == {good["report_id"], damaged["report_id"]}
+    assert reports[damaged["report_id"]]["detections"] == []
+    assert reports[good["report_id"]]["detections"] == [detection()]
+    database.init_db(db_path=db)  # the defect backfill reads it again, without raising
+
+
 # --- the same schema on a real Postgres ----------------------------------
 @pytest.fixture
 def postgres_url(tmp_path, monkeypatch):

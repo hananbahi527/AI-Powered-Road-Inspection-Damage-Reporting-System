@@ -994,12 +994,16 @@ def _selected_rows(event) -> list[int]:
     return [int(index) for index in (rows or [])]
 
 
+def _remote_storage() -> bool:
+    """True when reports live in the remote database, not in a file in the app."""
+    return database is not None and database.storage_backend() == "postgres"
+
+
 def _storage_card(lang: str) -> None:
     """Say where the reports are kept, in words the team can act on."""
     with st.container(key="storage-card"):
         _html(_card_head(t("storage.title", lang)))
-        remote = database is not None and database.storage_backend() == "postgres"
-        if remote:
+        if _remote_storage():
             host = storage.host_of(storage.database_url()) or "remote"
             st.caption(t("storage.postgres", lang, host=logic.ltr(host)))
         else:
@@ -1030,8 +1034,10 @@ def page_specialists(lang: str) -> None:
         st.session_state.pop(OPEN_KEY, None)
 
     hero("spec.title", "spec.eyebrow", "spec.lede", lang)
-    with st.container(key="demo-note"):
-        st.caption(t("spec.demo_note", lang))
+    if not _remote_storage():
+        # Only true for the local file: the remote database keeps them for good.
+        with st.container(key="demo-note"):
+            st.caption(t("spec.demo_note", lang))
 
     if error:
         st.warning(t("spec.load_error", lang, problem=error))

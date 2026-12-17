@@ -20,11 +20,18 @@ schema lives:
 
 | Configuration | Where reports, defects and photos go |
 | --- | --- |
-| nothing set (today) | `matab.db` inside the container: lost on restart |
+| nothing set | `matab.db` inside the container: lost on restart |
 | `MATAB_DATABASE_URL` set | a Postgres database outside the container: survives everything |
 
 The switch is one secret. No code changes, no migration script: the app creates
 its tables in the new database the first time it connects.
+
+**Where the live app stands (December 17, 2026):** the second row is the one in
+use. The Streamlit app's secrets hold `MATAB_DATABASE_URL` for a Neon project in
+`eu-central-1`, and the Specialists page names that host in its "Where reports are
+kept" card. Reports saved before a restart are still there afterwards, with their
+photos, because the photo bytes travel in `report_images` rather than on the
+container's disk.
 
 Photos moved into the database with their report (`report_images`), so a report
 and its picture can never be separated by a restart. They are shrunk to a
