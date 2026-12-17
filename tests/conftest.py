@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.reporting import osm_exposure
+from app.reporting import osm_exposure, places
 
 
 @pytest.fixture(autouse=True)
@@ -27,12 +27,29 @@ def offline_osm():
     def refuse(*_args, **_kwargs):
         raise osm_exposure.ExposureError("the test run does not reach the network")
 
-    saved = (osm_exposure.road_class_at, osm_exposure.sensitive_sites)
+    def refuse_place(*_args, **_kwargs):
+        raise places.PlaceError("the test run does not reach the network")
+
+    saved = (
+        osm_exposure.road_class_at,
+        osm_exposure.sensitive_sites,
+        osm_exposure.road_presence,
+        places.lookup,
+    )
     osm_exposure.road_class_at = refuse
     osm_exposure.sensitive_sites = refuse
+    osm_exposure.road_presence = refuse
+    places.lookup = refuse_place
     osm_exposure.clear_cache()
+    places.clear_cache()
     try:
         yield
     finally:
-        osm_exposure.road_class_at, osm_exposure.sensitive_sites = saved
+        (
+            osm_exposure.road_class_at,
+            osm_exposure.sensitive_sites,
+            osm_exposure.road_presence,
+            places.lookup,
+        ) = saved
         osm_exposure.clear_cache()
+        places.clear_cache()

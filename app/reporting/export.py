@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 
 from app.i18n import t
-from app.reporting import logic
+from app.reporting import logic, places
 from app.reports import defects as defect_rules
 
 REPORT_KIND = "reports"
@@ -30,6 +30,7 @@ REPORT_FIELDS = (
     "export.col.report",
     "export.col.date",
     "export.col.type",
+    "export.col.place",
     "export.col.latitude",
     "export.col.longitude",
     "export.col.defect_status",
@@ -43,6 +44,7 @@ DEFECT_FIELDS = (
     "export.col.type",
     "export.col.status",
     "export.col.priority",
+    "export.col.place",
     "export.col.latitude",
     "export.col.longitude",
     "export.col.reports",
@@ -61,6 +63,21 @@ def _family_names(families: Sequence[str], lang: str) -> str:
     if not families:
         return "—"
     return ", ".join(t(f"defects.family.{family}", lang) for family in families)
+
+
+def _place_text(place: Any, lang: str) -> str:
+    """The street and area for the sheet, or nothing when nobody named the spot.
+
+    The coordinates have their own columns next to this one, so an unnamed place
+    leaves this cell empty rather than repeating them.
+    """
+    kept = places.clean_place(place)
+    if not kept:
+        return ""
+    entry = kept.get(lang) or kept.get("en") or kept.get("ar")
+    if isinstance(entry, Mapping):
+        return str(entry.get("text") or "").strip()
+    return ""
 
 
 def _coordinate(value: Any) -> str:
@@ -135,8 +152,15 @@ def report_table(
     reports: Iterable[Mapping[str, Any]] | None,
     defects: Iterable[Mapping[str, Any]] | None,
     lang: str,
+    places: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, str]]:
-    """One row per report, with the state of the defect it belongs to."""
+    """One row per report, with the state of the defect it belongs to.
+
+    ``places`` maps a report ID to the street and area it is at. It is passed in
+    already resolved: nothing in this module asks a third party for anything, so
+    a full table leaves as fast as its rows can be written.
+    """
+    named = places or {}
     status_by_defect = {
         str(defect.get("defect_id")): defect.get("status")
         for defect in defects or ()
@@ -157,6 +181,9 @@ def report_table(
                     else ""
                 ),
                 t("export.col.type", lang): _family_names(_families(report), lang),
+                t("export.col.place", lang): _place_text(
+                    named.get(str(report.get("report_id"))) or report.get("place"), lang
+                ),
                 t("export.col.latitude", lang): _coordinate(report.get("latitude")),
                 t("export.col.longitude", lang): _coordinate(report.get("longitude")),
                 t("export.col.defect_status", lang): _status(
@@ -177,12 +204,15 @@ def defect_table(
     lang: str,
     now: datetime | None = None,
     exposure_by_id: Mapping[str, Mapping[str, Any]] | None = None,
+    places: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, str]]:
     """One row per defect, highest priority first, with the score it earned.
 
     ``exposure_by_id`` carries each defect's road class and nearby sensitive
-    places, so the file and the page agree on the score.
+    places, so the file and the page agree on the score. ``places`` carries each
+    defect's street and area, keyed by defect ID, already resolved.
     """
+    named = places or {}
     ranked = defect_rules.rank_defects(list(defects or ()), now, exposure_by_id)
     rows: list[dict[str, str]] = []
     for item in ranked:
@@ -195,6 +225,9 @@ def defect_table(
                 ),
                 t("export.col.status", lang): _status(item.get("status"), lang),
                 t("export.col.priority", lang): str(priority.get("score", "")),
+                t("export.col.place", lang): _place_text(
+                    named.get(str(item.get("defect_id"))), lang
+                ),
                 t("export.col.latitude", lang): _coordinate(item.get("latitude")),
                 t("export.col.longitude", lang): _coordinate(item.get("longitude")),
                 t("export.col.reports", lang): str(priority.get("report_count", "")),

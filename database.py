@@ -113,7 +113,11 @@ CREATE TABLE IF NOT EXISTS reports (
     comment TEXT,
     image_width INTEGER,
     image_height INTEGER,
-    report_no INTEGER
+    report_no INTEGER,
+    photo_hash TEXT,
+    device_key TEXT,
+    credibility TEXT{json_check},
+    place TEXT{json_check}
 )
 """
 
@@ -235,6 +239,25 @@ def init_db(db_path: str | os.PathLike[str] | None = None) -> None:
         if "report_no" not in columns:  # the short number people read (MTB-0007)
             connection.execute("ALTER TABLE reports ADD COLUMN report_no INTEGER")
             _number_reports(connection)
+        if "photo_hash" not in columns:
+            # What the photo looks like, so the same picture sent again for
+            # another place can be recognised after a re-save (see
+            # app/reports/credibility.py).
+            connection.execute("ALTER TABLE reports ADD COLUMN photo_hash TEXT")
+        if "device_key" not in columns:
+            # The hashed address and browser the report came from, the same key
+            # app/reporting/throttle.py counts with. A burst of sends from one
+            # device is one of the credibility signals.
+            connection.execute("ALTER TABLE reports ADD COLUMN device_key TEXT")
+        if "credibility" not in columns:
+            # The credibility read and the reasons it fired, as JSON, kept with
+            # the report so the board never has to recompute it.
+            connection.execute("ALTER TABLE reports ADD COLUMN credibility TEXT")
+        if "place" not in columns:
+            # The street and area the report is at, in both languages, from
+            # OpenStreetMap (app/reporting/places.py). Stored so a table or an
+            # export never waits on a lookup.
+            connection.execute("ALTER TABLE reports ADD COLUMN place TEXT")
         if "exposure" not in connection.table_columns("defects"):
             # What the defect's place costs: road class and nearby places, from
             # OpenStreetMap. Kept here so a page render needs no lookup and an
@@ -346,7 +369,77 @@ def _report_dict(row: sqlite3.Row) -> dict[str, Any]:
     report = dict(row)
     report["detections"] = _stored_detections(report.get("detections"))
     report["is_duplicate"] = bool(report["is_duplicate"])
+    report["credibility"] = _stored_credibility(report.get("credibility"))
+    report["place"] = _stored_place(report.get("place"))
     return report
+
+
+def _stored_place(value: Any) -> dict[str, Any] | None:
+    """The stored place as a dict, or None when nobody has named this point."""
+    if isinstance(value, Mapping):
+        return dict(value)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        decoded = json.loads(value)
+    except (TypeError, ValueError):
+        return None
+    return dict(decoded) if isinstance(decoded, Mapping) else None
+
+
+def _stored_credibility(value: Any) -> dict[str, Any] | None:
+    """The stored credibility read as a dict; a damaged row reads as None.
+
+    None means "not assessed", which the page shows as not scored rather than
+    as clear: a report nobody looked at is not a report that passed.
+    """
+    if isinstance(value, Mapping):
+        return dict(value)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        decoded = json.loads(value)
+    except (TypeError, ValueError):
+        return None
+    return dict(decoded) if isinstance(decoded, Mapping) else None
+
+
+def _short_text(value: Any, limit: int, field: str) -> str | None:
+    """Optional short text (a hash, a device key): trimmed, or None when empty."""
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise ReportValidationError(f"{field} must be text.")
+    text = value.strip()
+    if not text:
+        return None
+    if len(text) > limit:
+        raise ReportValidationError(f"{field} must be at most {limit} characters.")
+    return text
+
+
+def _place(value: Any) -> str | None:
+    """The place as JSON text, or None when nobody has named this point."""
+    if value is None:
+        return None
+    if not isinstance(value, Mapping):
+        raise ReportValidationError("place must be a dictionary-like object.")
+    try:
+        return json.dumps(dict(value), ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    except (TypeError, ValueError) as exc:
+        raise ReportValidationError("place must contain JSON-serializable data.") from exc
+
+
+def _credibility(value: Any) -> str | None:
+    """The credibility read as JSON text, or None when the report was not assessed."""
+    if value is None:
+        return None
+    if not isinstance(value, Mapping):
+        raise ReportValidationError("credibility must be a dictionary-like object.")
+    try:
+        return json.dumps(dict(value), ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    except (TypeError, ValueError) as exc:
+        raise ReportValidationError("credibility must contain JSON-serializable data.") from exc
 
 
 def create_report(
@@ -394,10 +487,17 @@ def create_report(
     comment = _comment(report_data.get("comment"))
     image_width = _dimension(report_data.get("image_width"))
     image_height = _dimension(report_data.get("image_height"))
+    # The credibility read is worked out by app/reports/credibility.py before
+    # the save; this module only keeps the answer with the report.
+    photo_hash = _short_text(report_data.get("photo_hash"), 32, "photo_hash")
+    device_key = _short_text(report_data.get("device_key"), 64, "device_key")
+    credibility_json = _credibility(report_data.get("credibility"))
+    place_json = _place(report_data.get("place"))
 
     values = (
         report_id.strip(), image_path.strip(), detections_json, latitude, longitude,
         timestamp, int(is_duplicate), comment, image_width, image_height,
+        photo_hash, device_key, credibility_json, place_json,
     )
     init_db(db_path)
     report_no = _next_report_no(db_path)
@@ -406,8 +506,9 @@ def create_report(
             connection.execute(
                 """INSERT INTO reports
                    (report_id, image_path, detections, latitude, longitude, timestamp,
-                    is_duplicate, comment, image_width, image_height, report_no)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    is_duplicate, comment, image_width, image_height, photo_hash,
+                    device_key, credibility, place, report_no)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 values + (report_no,),
             )
             if image_bytes:
@@ -436,7 +537,9 @@ def create_report(
         "longitude": values[4], "timestamp": values[5],
         "is_duplicate": bool(values[6]), "comment": values[7],
         "defect_id": defect_id, "image_width": values[8], "image_height": values[9],
-        "report_no": report_no,
+        "report_no": report_no, "photo_hash": values[10],
+        "device_key": values[11], "credibility": _stored_credibility(values[12]),
+        "place": _stored_place(values[13]),
     }
 
 
@@ -446,7 +549,8 @@ def get_all_reports(db_path: str | os.PathLike[str] | None = None) -> list[dict[
     with closing(_connect(db_path)) as connection:
         rows = connection.execute(
             "SELECT report_id, image_path, detections, latitude, longitude, timestamp, "
-            "is_duplicate, comment, defect_id, image_width, image_height, report_no "
+            "is_duplicate, comment, defect_id, image_width, image_height, report_no, "
+            "photo_hash, device_key, credibility, place "
             "FROM reports ORDER BY timestamp DESC, report_id"
         ).fetchall()
     return [_report_dict(row) for row in rows]
@@ -462,7 +566,8 @@ def get_report(
     with closing(_connect(db_path)) as connection:
         row = connection.execute(
             "SELECT report_id, image_path, detections, latitude, longitude, timestamp, "
-            "is_duplicate, comment, defect_id, image_width, image_height, report_no "
+            "is_duplicate, comment, defect_id, image_width, image_height, report_no, "
+            "photo_hash, device_key, credibility, place "
             "FROM reports WHERE report_id = ?",
             (report_id,),
         ).fetchone()
@@ -470,6 +575,28 @@ def get_report(
 
 
 # --- photos --------------------------------------------------------------
+def save_report_place(
+    report_id: str,
+    place: Mapping[str, Any] | None,
+    *,
+    db_path: str | os.PathLike[str] | None = None,
+) -> None:
+    """Keep the place name found for a report, so it is only ever looked up once.
+
+    A report saved before the place was resolved gets its street and area on the
+    first page that needs them, and every later table and export reads the
+    stored value instead of asking OpenStreetMap again.
+    """
+    payload = _place(place)
+    if payload is None:
+        return
+    init_db(db_path)
+    with closing(_connect(db_path)) as connection, connection:
+        connection.execute(
+            "UPDATE reports SET place = ? WHERE report_id = ?", (payload, report_id)
+        )
+
+
 def load_report_image(
     report_id: str, *, db_path: str | os.PathLike[str] | None = None
 ) -> bytes | None:

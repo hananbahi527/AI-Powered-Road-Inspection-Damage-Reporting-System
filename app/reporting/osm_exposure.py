@@ -201,6 +201,16 @@ def _wait_for_nominatim() -> None:
         _LAST_NOMINATIM_CALL = time.monotonic()
 
 
+def wait_for_nominatim() -> None:
+    """Wait until another Nominatim request is allowed, then book the slot.
+
+    Nominatim's usage policy is about one request a second per client, and every
+    lookup in the app shares this gate, so two features asking about two places
+    at the same moment still stay inside the policy.
+    """
+    _wait_for_nominatim()
+
+
 def nominatim_url(lat: float, lon: float) -> str:
     """The reverse-geocoding address for one point, at street level."""
     query = urllib.parse.urlencode(
@@ -546,6 +556,149 @@ def sensitive_sites(
     return counts
 
 
+# --- is there a road there at all? ----------------------------------------
+# What counts as a road a maintenance crew would go out for. A footway, a
+# cycleway or a flight of steps is mapped as a highway too, and a pothole on
+# one of those is not a road defect, so those classes do not count here.
+DRIVABLE_HIGHWAY: frozenset[str] = frozenset(
+    {
+        "motorway", "motorway_link", "trunk", "trunk_link", "primary",
+        "primary_link", "secondary", "secondary_link", "tertiary",
+        "tertiary_link", "unclassified", "residential", "living_street",
+        "service", "track", "road",
+    }
+)
+
+
+def build_presence_query(points: Sequence[tuple[float, float]]) -> str:
+    """One Overpass query asking whether a road is drawn near each point."""
+    roads = "\n".join(
+        f"  way(around:{ROAD_SEARCH_METERS:g},{lat:.5f},{lon:.5f})[highway];"
+        for lat, lon in points
+    )
+    return (
+        f"[out:json][timeout:{QUERY_TIMEOUT_SECONDS}];\n"
+        f"(\n{roads}\n);\n"
+        "out tags geom;\n"
+    )
+
+
+def parse_road_presence(
+    payload: Mapping[str, Any], points: Sequence[tuple[float, float]]
+) -> list[bool]:
+    """Whether a drivable road is drawn within the search radius of each point.
+
+    False is an answer, not a failure: Overpass was asked, and there is no road
+    mapped there. Ways are measured, not guessed from a centre point, so a road
+    that ends short of the spot does not count as being there.
+    """
+    elements = payload.get("elements") if isinstance(payload, Mapping) else None
+    if not isinstance(elements, list):
+        raise ExposureError("the Overpass answer has no elements list")
+    ways: list[list[tuple[float, float]]] = []
+    for element in elements:
+        if not isinstance(element, Mapping):
+            continue
+        tags = element.get("tags")
+        if not isinstance(tags, Mapping):
+            continue
+        highway = tags.get("highway")
+        if not isinstance(highway, str) or highway.strip().lower() not in DRIVABLE_HIGHWAY:
+            continue
+        path = _element_path(element)
+        if path:
+            ways.append(path)
+    return [
+        any(_distance_to_path(path, lat, lon) <= ROAD_SEARCH_METERS for path in ways)
+        for lat, lon in points
+    ]
+
+
+_PRESENCE_CACHE: dict[tuple[Any, ...], tuple[float, list[bool | None]]] = {}
+_PRESENCE_LOCK = threading.Lock()
+
+
+def _presence_cache_get(key: tuple[Any, ...]) -> list[bool | None] | None:
+    with _PRESENCE_LOCK:
+        entry = _PRESENCE_CACHE.get(key)
+    if entry is None:
+        return None
+    expires_at, answer = entry
+    if time.monotonic() >= expires_at:
+        with _PRESENCE_LOCK:
+            _PRESENCE_CACHE.pop(key, None)
+        return None
+    return list(answer)
+
+
+def _presence_cache_put(
+    key: tuple[Any, ...], answer: Sequence[bool | None], seconds: float
+) -> None:
+    with _PRESENCE_LOCK:
+        _PRESENCE_CACHE[key] = (time.monotonic() + seconds, list(answer))
+
+
+def road_presence(
+    points: Sequence[Any],
+    *,
+    opener: Callable[..., Any] | None = None,
+    timeout: float | None = None,
+    urls: Sequence[str] | None = None,
+    budget: float | None = None,
+) -> list[bool | None]:
+    """Is a drivable road drawn near each point? One answer per point, in order.
+
+    True when a road is mapped within ``ROAD_SEARCH_METERS``, False when
+    Overpass was asked and there is none, and None when no instance answered:
+    the caller must not read a failed lookup as "no road there".
+
+    ``budget`` bounds the whole call in seconds, for a page that is holding a
+    citizen's report until it answers.
+    """
+    clean = [_clean_point(point) for point in points]
+    if not clean:
+        return []
+    key = tuple(clean)
+    cached = _presence_cache_get(key)
+    if cached is not None:
+        return cached
+
+    body = urllib.parse.urlencode({"data": build_presence_query(clean)}).encode("utf-8")
+    open_url = opener or urllib.request.urlopen
+    deadline = time.monotonic() + (budget if budget is not None else BUDGET_SECONDS)
+    for endpoint in (urls or OVERPASS_URLS):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        request = urllib.request.Request(
+            endpoint,
+            data=body,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "application/json",
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
+        )
+        try:
+            with open_url(
+                request, timeout=min(timeout or REQUEST_TIMEOUT_SECONDS, remaining)
+            ) as response:
+                status = getattr(response, "status", 200)
+                if status != 200:
+                    raise ExposureError(f"Overpass answered {status}")
+                raw = response.read()
+            payload = json.loads(raw.decode("utf-8"))
+            answer = parse_road_presence(payload, clean)
+        except Exception:  # try the next instance
+            continue
+        _presence_cache_put(key, answer, CACHE_SECONDS)
+        return list(answer)
+    # Nobody answered. Remembered briefly, so a service that is down is not
+    # asked again on every rerun of the page.
+    _presence_cache_put(key, [None] * len(clean), RETRY_SECONDS)
+    return [None] * len(clean)
+
+
 # --- cache ----------------------------------------------------------------
 _CACHE: dict[tuple[Any, ...], tuple[float, list[dict[str, Any]]]] = {}
 _CACHE_LOCK = threading.Lock()
@@ -575,6 +728,8 @@ def clear_cache() -> None:
     """Forget every cached answer. Used by the tests."""
     with _CACHE_LOCK:
         _CACHE.clear()
+    with _PRESENCE_LOCK:
+        _PRESENCE_CACHE.clear()
 
 
 def lookup_points(
@@ -637,7 +792,9 @@ __all__ = [
     "ROAD_SEARCH_METERS",
     "SENSITIVE_AMENITIES",
     "SENSITIVE_RADIUS_METERS",
+    "DRIVABLE_HIGHWAY",
     "bbox_around",
+    "build_presence_query",
     "build_query",
     "clear_cache",
     "map_sensitive_sites",
@@ -647,6 +804,9 @@ __all__ = [
     "parse_elements",
     "parse_map_xml",
     "parse_road",
+    "parse_road_presence",
     "road_class_at",
+    "road_presence",
+    "wait_for_nominatim",
     "sensitive_sites",
 ]

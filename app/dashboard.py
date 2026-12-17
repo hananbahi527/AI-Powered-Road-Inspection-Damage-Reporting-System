@@ -45,6 +45,7 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 
@@ -59,7 +60,8 @@ from app.detection.detector import ImageInputError, ModelLoadError, ModelWeights
 from app.i18n import DEFAULT_LANGUAGE, LANGUAGES, SWITCH_LABELS, is_rtl, t
 from app.notifications import notify_new_report, specialists_prepared
 from app import storage
-from app.reporting import logic
+from app.reporting import credibility_view, logic, places, places_view
+from app.reports import credibility
 from app.reporting.clusters_view import render_clusters
 from app.reporting.defects_view import render_defects
 from app.reporting.export_view import render_export
@@ -96,6 +98,12 @@ PICK_MAP_ZOOM = 12
 # Access code for the Specialists page. Change the default here, or set
 # MATAB_SPECIALISTS_CODE in the environment, to give the team a different code.
 SPECIALISTS_CODE = os.environ.get("MATAB_SPECIALISTS_CODE", "matab2026")
+
+# How long the credibility check may spend asking OpenStreetMap whether the
+# marked spot is on a road, while a citizen waits for their report number. A
+# lookup that does not answer inside this leaves the place unchecked, which the
+# specialists' board says out loud; it never holds up the report.
+SUBMIT_LOOKUP_BUDGET_SECONDS = float(os.environ.get("MATAB_SUBMIT_LOOKUP_BUDGET", "4"))
 
 
 def _access_code() -> str:
@@ -274,6 +282,15 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .mt-card-head h3{ margin:0; font-size:1rem; font-weight:600; color:var(--mt-ink); letter-spacing:-.01em; }
 .mt-card-head .mt-side{ font-size:.78rem; color:var(--mt-ink-3); }
 .mt-note{ font-size:.8rem !important; color:var(--mt-ink-3) !important; line-height:1.55 !important; margin:.35rem 0 0 !important; }
+/* The repair question on the tracking page: the sentence that explains it gets
+   its own line with room to wrap, and the two answers sit below it as one row
+   of equal buttons. Without the bottom margin the row of buttons closed up
+   against the text and the two ran into each other. */
+.st-key-track-check .mt-note{ margin:.35rem 0 1rem !important; }
+.st-key-track-check [data-testid="stHorizontalBlock"]{ gap:1rem !important; align-items:stretch; }
+.st-key-track-check [data-testid="stColumn"] [data-testid="stElementContainer"],
+.st-key-track-check [data-testid="stColumn"] [data-testid="stButton"],
+.st-key-track-check [data-testid="stColumn"] button{ width:100% !important; }
 /* Lines that sit on the page gradient rather than on a card - the tracking
    field's label and example, and the hint under its button. The theme's ink is
    only about 1.6:1 against the sand and cream bands, so these are set in the
@@ -668,11 +685,21 @@ def save_report(
     longitude: float,
     matches: list,
     comment: str = "",
+    *,
+    image_bytes: bytes | None = None,
+    image_mime: str | None = None,
+    photo_hash: str | None = None,
+    device_key: str | None = None,
+    credibility_read: dict | None = None,
+    place: dict | None = None,
 ) -> dict:
     """Store the photo and the report through database.py; returns the saved row.
 
     The picture goes into the database with the report (so the two can never be
-    separated by a restart), and a copy stays on disk for a local run.
+    separated by a restart), and a copy stays on disk for a local run. The
+    photo bytes, its fingerprint and the credibility read are passed in when
+    the page has already worked them out (it needs the fingerprint before the
+    row exists); anything missing is worked out here.
     """
     source_path = detection["source"]
     IMAGES_DIR.mkdir(parents=True, exist_ok=True)
@@ -682,7 +709,10 @@ def save_report(
             shutil.copyfile(source_path, stored)
     except OSError:
         stored = Path(source_path)
-    image_bytes, image_mime = _stored_photo(detection.get("data"))
+    if image_bytes is None:
+        image_bytes, image_mime = _stored_photo(detection.get("data"))
+    if photo_hash is None:
+        photo_hash = credibility.perceptual_hash(image_bytes)
     report_data = {
         "image_path": str(stored),
         "detections": payload.get("detections") or [],
@@ -692,6 +722,10 @@ def save_report(
         "comment": comment,
         "image_width": payload.get("image_width"),
         "image_height": payload.get("image_height"),
+        "photo_hash": photo_hash,
+        "device_key": device_key,
+        "credibility": credibility_read,
+        "place": place,
     }
     report = database.create_report(
         report_data, image_bytes=image_bytes, image_mime=image_mime
@@ -940,9 +974,49 @@ def page_report(lang: str) -> None:
             }
             matches = logic.find_possible_duplicates(candidate, existing)
 
+            # What about this report is worth a second look, worked out before
+            # the save so it is stored with the report (app/reports/
+            # credibility.py). Nothing here can refuse the report: the citizen
+            # gets a number either way, and the specialists get the reasons.
+            stored_bytes, stored_mime = _stored_photo(detection.get("data"))
+            photo_hash = credibility.perceptual_hash(stored_bytes)
+            # The street and area, in both languages, so the specialists' table
+            # and the CSV can be acted on without opening a map. Bounded: a
+            # service that is slow leaves the coordinates alone on the row.
+            place = places.for_point(
+                latitude, longitude, budget=SUBMIT_LOOKUP_BUDGET_SECONDS
+            )
+            device = spam_guard.device_key()
+            read = credibility.assess(
+                {
+                    "photo_hash": photo_hash,
+                    "device_key": device,
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "comment": comment,
+                    "detections": payload.get("detections") or [],
+                    "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                },
+                existing,
+                on_a_road=credibility_view.road_presence_at(
+                    [(latitude, longitude)], budget=SUBMIT_LOOKUP_BUDGET_SECONDS
+                )[0],
+            )
+
             try:
                 report = save_report(
-                    payload, detection, latitude, longitude, matches, comment
+                    payload,
+                    detection,
+                    latitude,
+                    longitude,
+                    matches,
+                    comment,
+                    image_bytes=stored_bytes,
+                    image_mime=stored_mime,
+                    photo_hash=photo_hash,
+                    device_key=device,
+                    credibility_read=read,
+                    place=place,
                 )
             except Exception as exc:
                 st.error(t("report.save_failed", lang, problem=str(exc)[:200]))
@@ -980,8 +1054,6 @@ def _show_saved(saved: dict, lang: str) -> None:
             )
         )
         st.markdown(t("report.thanks", lang))
-        st.caption(t("report.on_map", lang))
-        st.caption(t("report.analysis_elsewhere", lang))
 
         if st.button(t("report.new", lang)):
             st.session_state["upload_round"] = st.session_state.get("upload_round", 0) + 1
@@ -1202,8 +1274,11 @@ def page_specialists(lang: str) -> None:
                     f"{escape(t('spec.storage_note', lang))}</p>"
                 )
 
+        # The street and area of each report, named once and stored: a row
+        # nobody has named yet shows its coordinates until the next render.
+        named = places_view.ensure(reports)
         rows = logic.report_rows(
-            reports, lang, label=lambda name: friendly_name(name, lang)
+            reports, lang, label=lambda name: friendly_name(name, lang), places=named
         )
         # The table shows MTB-0007; opening a report needs its stored id.
         row_ids = logic.report_ids(reports)
@@ -1250,11 +1325,16 @@ def page_specialists(lang: str) -> None:
                         st.rerun()
                 st.caption(t("detail.pick", lang))
 
-        render_export(lang, reports, database.get_defects() if database is not None else [])
+        render_export(
+            lang,
+            reports,
+            database.get_defects() if database is not None else [],
+            named=named,
+        )
 
         with st.container(key="defects-card"):
             _html(_card_head(t("defects.title", lang)))
-            render_defects(lang)
+            render_defects(lang, reports, images)
 
         render_clusters(
             lang,

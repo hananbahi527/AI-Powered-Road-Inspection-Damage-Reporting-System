@@ -12,7 +12,7 @@ from typing import Any, Mapping, Sequence
 import streamlit as st
 
 from app.i18n import t
-from app.reporting import export
+from app.reporting import export, places
 from app.reporting.defects_view import _family_label, _status_label, exposure_for
 from app.reporting.ui import card_head, html, note
 from app.reports import defects as defect_rules
@@ -26,8 +26,17 @@ def render_export(
     lang: str,
     reports: Sequence[Mapping[str, Any]] | None,
     defects: Sequence[Mapping[str, Any]] | None,
+    named: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> None:
-    """Two download buttons and the filters that decide what they hold."""
+    """Two download buttons and the filters that decide what they hold.
+
+    ``named`` is the street and area of each report, already resolved by the
+    page. It is read here and never looked up here: a download button rebuilds
+    its file on every rerun, so a lookup inside it would make the whole page
+    wait on OpenStreetMap.
+    """
+    named = named or {}
+    defect_places = places.for_defects(reports)
     with st.container(key="export-card"):
         html(card_head(t("export.title", lang)))
         html(note(t("export.caption", lang), lang))
@@ -83,7 +92,7 @@ def render_export(
             st.download_button(
                 t("export.reports_button", lang),
                 data=export.to_csv(
-                    export.report_table(shown_reports, defects, lang),
+                    export.report_table(shown_reports, defects, lang, places=named),
                     export.REPORT_FIELDS,
                     lang,
                 ),
@@ -100,6 +109,7 @@ def render_export(
                         shown_defects,
                         lang,
                         exposure_by_id=exposure_for(shown_defects),
+                        places=defect_places,
                     ),
                     export.DEFECT_FIELDS,
                     lang,

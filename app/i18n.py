@@ -206,10 +206,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "No nearby report has the same damage type. Saved as a new report.",
         "ar": "مفيش بلاغ قريب بنفس نوع الضرر. البلاغ اتحفظ كبلاغ جديد.",
     },
-    "report.on_map": {
-        "en": "This report is now on the specialists' dashboard.",
-        "ar": "البلاغ ظاهر دلوقتي على لوحة المختصين.",
-    },
     "report.new": {"en": "New report", "ar": "بلاغ جديد"},
     # --- specialists page -----------------------------------------------
     "spec.gate_title": {"en": "Access code needed", "ar": "محتاج كود الدخول"},
@@ -335,6 +331,59 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "اللي بلّغ بيسأله في صفحة تتبع البلاغ بعد ما الإصلاح يتسجل. "
         "مفيش رد معناه مش متأكد، مش إنه اتصلح.",
     },
+    "defects.col.credibility": {"en": "Credibility", "ar": "مصداقية البلاغ"},
+    "defects.cred.clear": {"en": "Clear", "ar": "سليم"},
+    "defects.cred.check": {"en": "Worth a look", "ar": "محتاج نظرة"},
+    "defects.cred.high": {"en": "Check first", "ar": "راجعه الأول"},
+    "defects.cred.none": {"en": "Not scored", "ar": "لسه ماتقيّمش"},
+    "defects.cred.none_hint": {
+        "en": "Saved before this check existed, so nothing was looked at.",
+        "ar": "اتحفظ قبل ما الفحص ده يبقى موجود، فمفيش حاجة اتفحصت.",
+    },
+    "defects.cred.line": {
+        "en": "Credibility: {level} · report {number} · {reasons}",
+        "ar": "مصداقية البلاغ: {level} · البلاغ {number} · {reasons}",
+    },
+    "defects.cred.clean_reasons": {
+        "en": "nothing unusual in the photo, the sender, the place or the note",
+        "ar": "مفيش حاجة غريبة في الصورة ولا في اللي بعت ولا في المكان ولا في التعليق",
+    },
+    "defects.cred.hint": {
+        "en": "A flag is a question, not a verdict: the citizen still gets a "
+        "report number, the report stays on the board, and a specialist decides.",
+        "ar": "الإشارة دي سؤال مش حكم: المواطن بياخد رقم بلاغ في كل الأحوال، "
+        "والبلاغ بيفضل على اللوحة، والقرار للمختص.",
+    },
+    "defects.cred.unchecked_road": {
+        "en": "the road at the spot was not checked (OpenStreetMap did not answer)",
+        "ar": "الطريق اللي في المكان ماتفحصش (OpenStreetMap ما ردّش)",
+    },
+    "cred.signal.photo_reuse": {
+        "en": "the same photo was already sent as report {number} for a place {km} km away",
+        "ar": "نفس الصورة اتبعتت قبل كده في البلاغ {number} لمكان بعيد {km} كم",
+    },
+    "cred.signal.burst": {
+        "en": "{count} reports from one device within {minutes} minutes",
+        "ar": "{count} بلاغات من نفس الجهاز في {minutes} دقيقة",
+    },
+    "cred.signal.off_road": {
+        "en": "OpenStreetMap shows no road at the marked spot",
+        "ar": "OpenStreetMap مبيوريش طريق في المكان اللي اتحدد",
+    },
+    "cred.signal.far_away": {
+        "en": "the marked spot is outside Egypt, the area this app covers",
+        "ar": "المكان اللي اتحدد برّه مصر، وهي المنطقة الوحيدة اللي التطبيق بيغطيها",
+    },
+    "cred.signal.note": {
+        "en": "the note says {said}, the photo shows {found}",
+        "ar": "التعليق بيقول {said} والصورة بتوضح {found}",
+    },
+    "cred.signal.note_clean": {
+        "en": "the note says the road is fine, the photo shows {found}",
+        "ar": "التعليق بيقول إن الطريق سليم والصورة بتوضح {found}",
+    },
+    "cred.said.crack": {"en": "a crack", "ar": "شرخ"},
+    "cred.said.none": {"en": "no damage", "ar": "مفيش ضرر"},
     "defects.age_days": {"en": "{n} days", "ar": "{n} يوم"},
     "defects.road.motorway": {"en": "Motorway", "ar": "طريق سريع"},
     "defects.road.trunk": {"en": "Trunk road", "ar": "طريق رئيسي سريع"},
@@ -1105,6 +1154,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "export.col.duplicate": {"en": "Possible duplicate", "ar": "تكرار محتمل"},
     "export.col.note": {"en": "Note", "ar": "ملاحظة"},
     "export.col.report_id": {"en": "Report ID", "ar": "معرّف البلاغ"},
+    "export.col.place": {"en": "Place", "ar": "المكان"},
     "export.col.defect": {"en": "Defect", "ar": "العيب"},
     "export.col.status": {"en": "Status", "ar": "الحالة"},
     "export.col.priority": {"en": "Priority", "ar": "الأولوية"},

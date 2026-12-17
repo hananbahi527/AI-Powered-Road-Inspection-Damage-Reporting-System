@@ -174,7 +174,9 @@ def _repair_check(
                 f"<p class='mt-note' dir='{direction(lang)}'>"
                 f"{escape(t('track.check.body', lang, at=logic.format_local_time(defect.get('updated_at'))))}</p>"
             )
-            yes_column, no_column = st.columns(2)
+            # Equal columns with a gap, so the two answers read as one row of
+            # two choices rather than two buttons of different widths.
+            yes_column, no_column = st.columns(2, gap="medium")
             if yes_column.button(
                 t("track.check.yes", lang),
                 key=f"track-check-yes-{report.get('report_no')}",

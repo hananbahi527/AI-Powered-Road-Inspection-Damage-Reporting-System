@@ -39,6 +39,7 @@ import folium
 
 from app.i18n import DEFAULT_LANGUAGE, is_rtl, t
 from app.reporting.photos import thumbnail_data_uri
+from app.reporting.places import label as place_label
 
 # --- Duplicate rule (issue #4) -------------------------------------------
 # Two reports are a possible duplicate when their coordinates are at most
@@ -281,6 +282,15 @@ def normalize_report(record: Mapping[str, Any]) -> dict[str, Any]:
         "image_width": record.get("image_width"),
         "image_height": record.get("image_height"),
         "report_no": record.get("report_no"),
+        # What the report is worth a second look for (app/reports/credibility.py):
+        # the photo's fingerprint, the hashed device it came from, and the read
+        # itself. Absent on rows saved before the check existed.
+        "photo_hash": record.get("photo_hash"),
+        "device_key": record.get("device_key"),
+        "credibility": record.get("credibility"),
+        # The street and area the report is at, in both languages
+        # (app/reporting/places.py). Absent until somebody names the point.
+        "place": record.get("place"),
     }
 
 
@@ -678,12 +688,19 @@ def report_rows(
     reports: Iterable[Mapping[str, Any]] | None,
     lang: str = DEFAULT_LANGUAGE,
     label: Callable[[str], str] | None = None,
+    places: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Rows for the saved-reports table, newest first.
 
     ``label`` turns a raw model class name (``D40-Pothole``) into the plain name
     the rest of the app shows. Storage keeps the raw name either way.
+
+    ``places`` maps a report ID to the street and area it is at, so the location
+    column reads "El Gomhoria St, Downtown · 30.04440, 31.23570" instead of two
+    numbers nobody can act on. A report missing from it shows the coordinates
+    alone, which is what the column held before.
     """
+    named = places or {}
     rows = []
     for record in reports or []:
         if not isinstance(record, Mapping):
@@ -692,11 +709,11 @@ def report_rows(
         labels = damage_labels(report["detections"])
         if label is not None:
             labels = sorted({label(name) for name in labels})
-        location = (
-            f"{float(report['latitude']):.5f}, {float(report['longitude']):.5f}"
-            if has_valid_coordinates(report)
-            else "—"
-        )
+        if has_valid_coordinates(report):
+            place = named.get(str(report.get("report_id"))) or report.get("place")
+            location = place_label(place, lang, report["latitude"], report["longitude"])
+        else:
+            location = "—"
         rows.append(
             {
                 t("spec.table.id", lang): report_label(report),

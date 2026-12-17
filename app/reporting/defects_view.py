@@ -23,7 +23,8 @@ import streamlit as st
 
 import database
 from app.i18n import t
-from app.reporting import logic, osm_exposure
+from app.reporting import credibility_view, logic, osm_exposure
+from app.reports import credibility
 from app.reports import defects as defect_rules
 from app.reports import repair_check
 
@@ -333,8 +334,28 @@ def _latest_check(defect_id: str) -> dict[str, Any] | None:
         return None
 
 
+def credibility_for_defect(defect_id: str) -> dict[str, Any] | None:
+    """The credibility read shown for one defect, from every report behind it.
+
+    Used where the page has one defect and no list of reports at hand (the
+    report page's own panel). The board works the reads out once for the whole
+    card and passes them down instead.
+    """
+    try:
+        reports = database.get_all_reports()
+        images = database.load_report_images([row.get("report_id") for row in reports])
+    except Exception:  # a broken database must not take the page down
+        return None
+    reads = credibility_view.assessments_for(reports, images=images)
+    return credibility_view.by_defect(reports, reads).get(str(defect_id))
+
+
 def render_defect_panel(
-    defect: Mapping[str, Any], lang: str, *, key_suffix: str = ""
+    defect: Mapping[str, Any],
+    lang: str,
+    *,
+    key_suffix: str = "",
+    credibility: Mapping[str, Any] | None = None,
 ) -> None:
     """One defect: why it ranks where it does, its history, its actions."""
     suffix = f"-{key_suffix}" if key_suffix else ""
@@ -343,6 +364,10 @@ def render_defect_panel(
     )
     st.caption(_priority_line(priority, lang))
     st.caption(_check_line(_latest_check(defect["defect_id"]), lang))
+    read = credibility if credibility is not None else credibility_for_defect(
+        str(defect.get("defect_id"))
+    )
+    st.caption(credibility_view.line(read, lang))
     evidence = defect.get("evidence_path")
     if evidence and Path(str(evidence)).exists():
         st.image(str(evidence), width=260)
@@ -351,8 +376,18 @@ def render_defect_panel(
     _undo(defect, lang, suffix)
 
 
-def render_defects(lang: str) -> None:
-    """Draw the defects card. Safe to call on every run of the page."""
+def render_defects(
+    lang: str,
+    reports: Any = None,
+    images: Mapping[str, bytes] | None = None,
+) -> None:
+    """Draw the defects card. Safe to call on every run of the page.
+
+    ``reports`` is the page's own list of reports, already loaded for the map;
+    ``images`` are their stored photos. Both are optional so the card still
+    draws if a caller has neither, in which case the credibility reads are
+    worked out from the database here.
+    """
     flash = st.session_state.pop(FLASH_KEY, None)
     if flash:
         st.success(flash)
@@ -364,6 +399,17 @@ def render_defects(lang: str) -> None:
 
     ranked = defect_rules.rank_defects(
         rows, exposure_by_id=exposure_for(rows)
+    )
+    if reports is None or images is None:
+        try:
+            reports = database.get_all_reports()
+            images = database.load_report_images(
+                [row.get("report_id") for row in reports]
+            )
+        except Exception:  # a broken database must not take the page down
+            reports, images = reports or [], images or {}
+    reads = credibility_view.by_defect(
+        reports, credibility_view.assessments_for(reports, images=images)
     )
     # One read for the whole card: the citizen's answers, newest per defect.
     checks: dict[str, dict[str, Any]] = {}
@@ -384,6 +430,9 @@ def render_defects(lang: str) -> None:
             t("defects.col.citizen_check", lang): _check_word(
                 (checks.get(str(item.get("defect_id"))) or {}).get("answer"), lang
             ),
+            t("defects.col.credibility", lang): credibility_view.level_word(
+                (reads.get(str(item.get("defect_id"))) or {}).get("level"), lang
+            ),
             t("defects.col.road", lang): _road_label(
                 item["priority"].get("road_class"), lang
             ),
@@ -398,6 +447,7 @@ def render_defects(lang: str) -> None:
         for index, item in enumerate(ranked)
     ]
     st.dataframe(table, hide_index=True, use_container_width=True)
+    st.caption(t("defects.cred.hint", lang))
 
     for rank, item in enumerate(ranked[:MAX_ROWS], start=1):
         title = (
@@ -407,4 +457,8 @@ def render_defects(lang: str) -> None:
             f"{_status_label(item['status'], lang)}"
         )
         with st.expander(title):
-            render_defect_panel(item, lang)
+            render_defect_panel(
+                item,
+                lang,
+                credibility=reads.get(str(item.get("defect_id"))),
+            )

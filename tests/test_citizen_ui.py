@@ -20,7 +20,8 @@ import pytest
 
 pytest.importorskip("streamlit")
 
-import database  # noqa: E402
+import database
+from app import i18n  # noqa: E402
 
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
@@ -115,6 +116,11 @@ def test_the_report_number_after_a_send_gets_its_own_block(monkeypatch, tmp_path
     assert "MTB-0007" in text
     assert "Report number" in text, "the block says what the number is"
     assert any("Report saved" in str(item.value) for item in app.success)
+    # The thank-you is the whole message: the two lines that used to sit under
+    # it said what the page had already said, and are gone in both languages.
+    assert "on the specialists' dashboard" not in text
+    assert "analysis of this photo" not in text
+    assert "report.on_map" not in i18n.STRINGS
 
 
 # --- the lines on the gradient -------------------------------------------
