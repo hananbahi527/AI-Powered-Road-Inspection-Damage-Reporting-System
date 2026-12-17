@@ -266,7 +266,7 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .st-key-defects-card, .st-key-ready-card, .st-key-storage-card, .st-key-clusters-card,
 .st-key-export-card,
 .st-key-detail-photo, .st-key-detail-analysis, .st-key-detail-nearby,
-.st-key-detail-defect, .st-key-track-card, .st-key-track-history{
+.st-key-detail-defect, .st-key-track-card, .st-key-track-check, .st-key-track-history{
   background:var(--mt-surface); border:1px solid var(--mt-line); border-radius:var(--mt-radius);
   padding:1.35rem 1.4rem 1.4rem; box-shadow:var(--mt-shadow); gap:.75rem !important;
 }
