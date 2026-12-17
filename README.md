@@ -39,6 +39,7 @@
 - **Storage.** Each report is saved to a SQLite file (`matab.db`): id, timestamp, image reference, detections as JSON, latitude, longitude, duplicate flag and comment.
 - **Specialists page.** A map of saved reports, a table with the comment column, a damage breakdown, and a duplicate warning for reports within 25 m that share a damage type. The page asks for an access code.
 - **Notification preview.** The specialist message is assembled and shown on the page. It is not sent.
+- **Priority by cost.** Reports are grouped into defects, and the defects are ranked by what they cost rather than by size: damage type, how many people reported it, how long it has been open, its status, the class of the road it sits on and how many schools, hospitals or clinics are within 300 m. The last two come from OpenStreetMap. Each row shows the factors behind its score.
 - **Languages.** English by default, Arabic one click away on the EN / عربي switch at the top of either page, with a right-to-left layout.
 
 ## Demo limits
@@ -131,6 +132,38 @@ First-version behavior:
 - Show a warning and a reference to the potentially matching report.
 
 **Beginner-friendly scope:** start with location proximity and damage category. Image similarity, embeddings, and advanced machine learning are not required for the MVP. A match is only a warning for human review; reports must never be automatically deleted or merged.
+
+### 5. Prioritising defects by what they cost
+
+Ten photos of one pothole are ten reports and one defect, so the specialists' list is a list of defects. It is ordered by what each one costs, not by how big it looks:
+
+```
+score = severity × reports × age × status × road × people
+```
+
+| factor | what it is | values |
+|---|---|---|
+| severity | the damage family the model found | pothole or alligator crack 3, transverse crack 2, longitudinal crack 1 |
+| reports | how many people reported the same defect | `1 + log2(reports)`, capped at 8 reports (so 1..4) |
+| age | how long it has been open | `1 + min(days, 30) / 30 × 0.5` (so 1..1.5) |
+| status | where it is in the repair lifecycle | verified 1.1, new 1.0, assigned 0.7, fixed 0.2, confirmed and rejected 0 |
+| road | the class of the road it sits on | motorway 1.6, trunk 1.5, primary 1.35, secondary 1.2, tertiary 1.1, unclassified and residential 0.9, living street 0.85, service 0.8 |
+| people | schools, hospitals and clinics nearby | `1 + 0.15` each within 300 m, capped at three (so 1..1.45) |
+
+The first four factors are what we know about the damage. The last two are what the place costs, and they are the part no other road-reporting app ranks by.
+
+**Where the two cost factors come from.** There is no traffic feed for Egyptian roads, so the road class is the stand-in for how many vehicles a road carries - a motorway carries more than a residential street - and the nearby places are the stand-in for who is affected. Both are read from OpenStreetMap, through two public services:
+
+- the road class, from Nominatim's reverse geocoding at street level (`app/reporting/osm_exposure.py`);
+- the schools, kindergartens, colleges, universities, hospitals, clinics and doctors' surgeries within 300 m, from the Overpass API, falling back to the OpenStreetMap API's own map call when the Overpass instances are down.
+
+Nominatim asks for at most one request a second, so each defect is asked once and the answer is kept on its row in the database for a week. That also means an OpenStreetMap outage cannot change a ranking that was already worked out.
+
+**When a fact cannot be found.** A road we cannot identify, a class we do not rank, a lookup that failed: that factor is the neutral 1.0, and the card prints which defects were scored without it. Nothing is ranked up on a guess, and the same numbers appear in the CSV export.
+
+Every row carries the factors behind its score, so the ranking can be defended in one line: *"this pothole is first because it is on a trunk road outside two schools, five people reported it and it has been open for 20 days."*
+
+The multipliers are a documented MVP choice, not a measured model; they are in one place, `app/reports/defects.py`.
 
 ## How the MVP will work
 

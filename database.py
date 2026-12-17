@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS defects (
     longitude REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
     status TEXT NOT NULL DEFAULT 'new',
     evidence_path TEXT,
+    exposure TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 )
@@ -215,6 +216,11 @@ def init_db(db_path: str | os.PathLike[str] | None = None) -> None:
         if "report_no" not in columns:  # the short number people read (MTB-0007)
             connection.execute("ALTER TABLE reports ADD COLUMN report_no INTEGER")
             _number_reports(connection)
+        if "exposure" not in connection.table_columns("defects"):
+            # What the defect's place costs: road class and nearby places, from
+            # OpenStreetMap. Kept here so a page render needs no lookup and an
+            # outage does not erase what was already found out.
+            connection.execute("ALTER TABLE defects ADD COLUMN exposure TEXT")
         _backfill_defects(connection)
     _INITIALIZED.add(key)
 
@@ -515,7 +521,7 @@ class DefectNotFoundError(KeyError):
 
 _DEFECT_SELECT = """
 SELECT d.defect_id, d.damage_family, d.latitude, d.longitude, d.status,
-       d.evidence_path, d.created_at, d.updated_at,
+       d.evidence_path, d.exposure, d.created_at, d.updated_at,
        COUNT(r.report_id) AS report_count,
        MIN(r.timestamp) AS first_report_at,
        MAX(r.timestamp) AS last_report_at
@@ -591,6 +597,30 @@ def _backfill_defects(connection: sqlite3.Connection) -> None:
         )
 
 
+def _defect_dict(row: sqlite3.Row) -> dict[str, Any]:
+    """One defect row, with its stored place facts read back as a dict."""
+    defect = dict(row)
+    defect["exposure"] = _stored_exposure(defect.get("exposure"))
+    return defect
+
+
+def _stored_exposure(value: Any) -> dict[str, Any] | None:
+    """The place facts kept on a defect: a dict, or None when none are stored.
+
+    A row written by an older version, or one whose text was damaged, reads as
+    None, which sends the page to look the facts up again.
+    """
+    if isinstance(value, dict):
+        return dict(value)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        decoded = json.loads(value)
+    except (TypeError, ValueError):
+        return None
+    return decoded if isinstance(decoded, dict) else None
+
+
 def get_defects(db_path: str | os.PathLike[str] | None = None) -> list[dict[str, Any]]:
     """Every defect with its report count and first/last report time."""
     init_db(db_path)
@@ -598,7 +628,7 @@ def get_defects(db_path: str | os.PathLike[str] | None = None) -> list[dict[str,
         rows = connection.execute(
             _DEFECT_SELECT + " GROUP BY d.defect_id ORDER BY d.created_at, d.defect_id"
         ).fetchall()
-    return [dict(row) for row in rows]
+    return [_defect_dict(row) for row in rows]
 
 
 def get_defect(
@@ -610,7 +640,7 @@ def get_defect(
         row = connection.execute(
             _DEFECT_SELECT + " WHERE d.defect_id = ? GROUP BY d.defect_id", (defect_id,)
         ).fetchone()
-    return dict(row) if row is not None else None
+    return _defect_dict(row) if row is not None else None
 
 
 def get_defect_events(
@@ -625,6 +655,26 @@ def get_defect_events(
             (defect_id,),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def save_defect_exposure(
+    defect_id: str,
+    exposure: Mapping[str, Any],
+    *,
+    db_path: str | os.PathLike[str] | None = None,
+) -> None:
+    """Keep what was found out about a defect's place.
+
+    Written only with facts that came from a lookup, so a failed lookup leaves
+    the stored ones alone and an outage cannot erase a road class that was
+    already known.
+    """
+    init_db(db_path)
+    payload = json.dumps(dict(exposure), ensure_ascii=False, sort_keys=True)
+    with closing(_connect(db_path)) as connection, connection:
+        connection.execute(
+            "UPDATE defects SET exposure = ? WHERE defect_id = ?", (payload, defect_id)
+        )
 
 
 def apply_defect_transition(

@@ -283,14 +283,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": (
             "A defect is one physical problem: ten photos of the same pothole are ten reports "
             "and one defect. Reports are grouped by damage type and a 25 m radius, then ranked "
-            "by damage type, how many people reported it, how long it has been open and its "
-            "status. The ranking is a documented MVP rule, not a measured model."
+            "by what the defect costs: the damage type, how many people reported it, how long it "
+            "has been open, its status, the class of the road it is on and how many schools, "
+            "hospitals or clinics are within 300 m of it. The last two come from OpenStreetMap, "
+            "because there is no traffic feed. The ranking is a documented MVP rule, not a "
+            "measured model."
         ),
         "ar": (
             "العيب هو المشكلة نفسها على الأرض: عشر صور لنفس الحفرة = عشرة بلاغات وعيب واحد. "
-            "البلاغات بتتجمع بنفس نوع الضرر وفي نطاق ٢٥ متر، وبعدين بتترتب حسب نوع الضرر "
-            "وعدد اللي بلّغوا ومدة ما هو مفتوح وحالته. الترتيب ده قاعدة موثقة للنسخة الأولى، "
-            "مش موديل متقاس."
+            "البلاغات بتتجمع بنفس نوع الضرر وفي نطاق ٢٥ متر، وبعدين بتترتب حسب اللي العيب "
+            "بيكلّفه: نوع الضرر، وعدد اللي بلّغوا، ومدة ما هو مفتوح، وحالته، ونوع الطريق اللي "
+            "هو عليه، وعدد المدارس والمستشفيات والعيادات اللي في نطاق ٣٠٠ متر. الاتنين "
+            "الأخيرين من OpenStreetMap، لأن مفيش بيانات مرور. الترتيب ده قاعدة موثقة للنسخة "
+            "الأولى، مش موديل متقاس."
         ),
     },
     "defects.empty": {
@@ -303,6 +308,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "defects.col.status": {"en": "Status", "ar": "الحالة"},
     "defects.col.priority": {"en": "Priority", "ar": "الأولوية"},
     "defects.col.age": {"en": "Open for", "ar": "مفتوح من"},
+    "defects.col.road": {"en": "Road class", "ar": "نوع الطريق"},
+    "defects.col.people": {"en": "Sensitive sites nearby", "ar": "أماكن حساسة قريبة"},
     "defects.family.D00": {"en": "Longitudinal crack", "ar": "شرخ طولي"},
     "defects.family.D10": {"en": "Transverse crack", "ar": "شرخ عرضي"},
     "defects.family.D20": {"en": "Alligator crack", "ar": "شرخ تمساحي"},
@@ -315,10 +322,57 @@ STRINGS: dict[str, dict[str, str]] = {
     "defects.status.confirmed": {"en": "Fix confirmed", "ar": "اتأكد الإصلاح"},
     "defects.status.rejected": {"en": "Rejected", "ar": "مرفوض"},
     "defects.age_days": {"en": "{n} days", "ar": "{n} يوم"},
+    "defects.road.motorway": {"en": "Motorway", "ar": "طريق سريع"},
+    "defects.road.trunk": {"en": "Trunk road", "ar": "طريق رئيسي سريع"},
+    "defects.road.primary": {"en": "Primary road", "ar": "شارع رئيسي"},
+    "defects.road.secondary": {"en": "Secondary road", "ar": "شارع ثانوي"},
+    "defects.road.tertiary": {"en": "Tertiary road", "ar": "شارع فرعي"},
+    "defects.road.unclassified": {"en": "Unclassified road", "ar": "طريق غير مصنّف"},
+    "defects.road.residential": {"en": "Residential street", "ar": "شارع سكني"},
+    "defects.road.living_street": {"en": "Living street", "ar": "شارع سكني هادي"},
+    "defects.road.service": {"en": "Service road", "ar": "طريق خدمة"},
+    "defects.road.unknown": {"en": "Not identified", "ar": "مش متحدد"},
+    "defects.people.nearby": {"en": "{n} within 300 m", "ar": "{n} في نطاق ٣٠٠ متر"},
+    "defects.people.unknown": {"en": "Not counted", "ar": "مش متحسب"},
+    "defects.exposure.source": {
+        "en": (
+            "Road class and the schools, hospitals and clinics nearby come from OpenStreetMap: "
+            "the road class at the point, and every such place within 300 m. The class stands in "
+            "for traffic, which nobody publishes for these roads. Each defect keeps its answer, "
+            "so the ranking does not change when the map service is down."
+        ),
+        "ar": (
+            "نوع الطريق والمدارس والمستشفيات والعيادات القريبة كلها من OpenStreetMap: نوع "
+            "الطريق عند النقطة، وكل مكان من دول في نطاق ٣٠٠ متر. نوع الطريق بديل عن كثافة "
+            "المرور، لأن مفيش حد بينشر الأرقام دي للطرق دي. كل عيب محتفظ بإجابته، فالترتيب "
+            "مش بيتغير لما خدمة الخرايط توقع."
+        ),
+    },
+    "defects.exposure.no_road": {
+        "en": (
+            "No road identified for {n} of these defects, so the road factor stays at the "
+            "neutral ×1.0 for them."
+        ),
+        "ar": (
+            "الطريق مش متحدد لـ{n} من العيوب دي، فمعامل الطريق عندهم فاضل محايد ×1.0."
+        ),
+    },
+    "defects.exposure.no_people": {
+        "en": (
+            "The schools, hospitals and clinics nearby could not be looked up for {n} of these "
+            "defects just now, so that factor stays at the neutral ×1.0 for them."
+        ),
+        "ar": (
+            "مقدرناش نشوف المدارس والمستشفيات والعيادات القريبة لـ{n} من العيوب دي دلوقتي، "
+            "فالمعامل ده فاضل محايد ×1.0 عندهم."
+        ),
+    },
     "defects.priority.severity": {"en": "Damage type", "ar": "نوع الضرر"},
     "defects.priority.reports": {"en": "Reports", "ar": "عدد البلاغات"},
     "defects.priority.age": {"en": "Open for", "ar": "مدة الفتح"},
     "defects.priority.status": {"en": "Status", "ar": "الحالة"},
+    "defects.priority.road": {"en": "Road class", "ar": "نوع الطريق"},
+    "defects.priority.people": {"en": "Nearby sensitive sites", "ar": "أماكن حساسة قريبة"},
     "defects.priority.line": {
         "en": "Priority {score} = {components}",
         "ar": "الأولوية {score} = {components}",

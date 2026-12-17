@@ -13,7 +13,7 @@ import streamlit as st
 
 from app.i18n import t
 from app.reporting import export
-from app.reporting.defects_view import _family_label, _status_label
+from app.reporting.defects_view import _family_label, _status_label, exposure_for
 from app.reporting.ui import card_head, html, note
 from app.reports import defects as defect_rules
 
@@ -96,7 +96,11 @@ def render_export(
             st.download_button(
                 t("export.defects_button", lang),
                 data=export.to_csv(
-                    export.defect_table(shown_defects, lang),
+                    export.defect_table(
+                        shown_defects,
+                        lang,
+                        exposure_by_id=exposure_for(shown_defects),
+                    ),
                     export.DEFECT_FIELDS,
                     lang,
                 ),

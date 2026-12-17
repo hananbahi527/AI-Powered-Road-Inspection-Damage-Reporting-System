@@ -176,9 +176,14 @@ def defect_table(
     defects: Iterable[Mapping[str, Any]] | None,
     lang: str,
     now: datetime | None = None,
+    exposure_by_id: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, str]]:
-    """One row per defect, highest priority first, with the score it earned."""
-    ranked = defect_rules.rank_defects(list(defects or ()), now)
+    """One row per defect, highest priority first, with the score it earned.
+
+    ``exposure_by_id`` carries each defect's road class and nearby sensitive
+    places, so the file and the page agree on the score.
+    """
+    ranked = defect_rules.rank_defects(list(defects or ()), now, exposure_by_id)
     rows: list[dict[str, str]] = []
     for item in ranked:
         priority = item.get("priority") or {}

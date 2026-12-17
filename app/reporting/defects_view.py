@@ -14,6 +14,8 @@ so one report and its defect read the same wherever a specialist meets them.
 from __future__ import annotations
 
 import hashlib
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -21,12 +23,17 @@ import streamlit as st
 
 import database
 from app.i18n import t
+from app.reporting import osm_exposure
 from app.reports import defects as defect_rules
 
 REPAIR_DIR = Path("data") / "reports" / "repair"
 FLASH_KEY = "defects_flash"
 MAX_ROWS = 12
 PHOTO_TYPES = ["jpg", "jpeg", "png"]
+# How long a defect's road class and nearby places are trusted before the page
+# asks OpenStreetMap again. Roads do not change class and schools do not move
+# often, so a week is plenty, and the answer is kept in the database either way.
+EXPOSURE_TTL_DAYS = float(os.environ.get("MATAB_OSM_TTL_DAYS", "7"))
 
 
 def _family_label(family: str | None, lang: str) -> str:
@@ -37,6 +44,106 @@ def _family_label(family: str | None, lang: str) -> str:
 
 def _status_label(status: str, lang: str) -> str:
     return t(f"defects.status.{status}", lang)
+
+
+def _road_label(road_class: str | None, lang: str) -> str:
+    """The road class in the page's language, or that it was not identified."""
+    key = road_class[:-5] if isinstance(road_class, str) and road_class.endswith("_link") else road_class
+    if key in defect_rules.ROAD_FACTORS:
+        return t(f"defects.road.{key}", lang)
+    return t("defects.road.unknown", lang)
+
+
+def _people_cell(count: int | None, lang: str) -> str:
+    """How many sensitive places are near, or that nobody counted them."""
+    if count is None:
+        return t("defects.people.unknown", lang)
+    return str(count)
+
+
+def _fresh(exposure: Mapping[str, Any], half: str, now: datetime) -> bool:
+    """Whether the stored road (or people) answer is still worth trusting."""
+    stamp = exposure.get(f"{half}_at")
+    if not isinstance(stamp, str) or not stamp.strip():
+        return False
+    try:
+        moment = datetime.fromisoformat(stamp.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return (now - moment.astimezone(timezone.utc)).total_seconds() < EXPOSURE_TTL_DAYS * 86_400
+
+
+def _scoring_facts(exposure: Mapping[str, Any]) -> dict[str, Any]:
+    """The stored facts in the shape the score reads them."""
+    road_class = exposure.get("road_class")
+    places = exposure.get("sensitive_sites")
+    return {
+        "road_class": road_class if isinstance(road_class, str) else None,
+        "road_known": isinstance(exposure.get("road_at"), str),
+        "sensitive_sites": places if isinstance(places, int) else None,
+        "people_known": isinstance(exposure.get("people_at"), str),
+    }
+
+
+def exposure_for(defects) -> dict[str, dict]:
+    """What each defect's place costs, keyed by defect ID.
+
+    The road class and the nearby sensitive places come from OpenStreetMap
+    (``app/reporting/osm_exposure.py``), and whatever is found is kept on the
+    defect row, so a page render normally costs no lookup at all and an outage
+    cannot take back a road class that was already known. Anything still
+    missing is looked up once and stored; anything that cannot be looked up
+    stays unknown, and the score falls back to the neutral factor rather than
+    inventing a cost.
+    """
+    rows = [item for item in (defects or ()) if isinstance(item, Mapping)]
+    if not rows:
+        return {}
+
+    now = datetime.now(timezone.utc)
+    stored: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        kept = row.get("exposure")
+        stored[str(row.get("defect_id"))] = dict(kept) if isinstance(kept, Mapping) else {}
+
+    wanted = {"road": [], "people": []}
+    for row in rows:
+        kept = stored[str(row.get("defect_id"))]
+        for half in wanted:
+            if not _fresh(kept, half, now):
+                wanted[half].append(row)
+
+    for half, half_rows in wanted.items():
+        if not half_rows:
+            continue
+        points = [(row.get("latitude"), row.get("longitude")) for row in half_rows]
+        try:
+            facts = osm_exposure.lookup_points(
+                points,
+                want_road=half == "road",
+                want_people=half == "people",
+            )
+        except Exception:  # the ranking must survive a broken lookup
+            continue
+        for row, fact in zip(half_rows, facts):
+            defect_id = str(row.get("defect_id"))
+            merged = stored[defect_id]
+            if half == "road" and fact.get("road_known"):
+                merged["road_class"] = fact.get("road_class")
+                merged["road_at"] = now.isoformat(timespec="seconds")
+            elif half == "people" and fact.get("people_known"):
+                merged["sensitive_sites"] = fact.get("sensitive_sites")
+                merged["people_at"] = now.isoformat(timespec="seconds")
+            else:
+                continue
+            try:
+                database.save_defect_exposure(defect_id, merged)
+            except Exception:  # a read-only database must not break the page
+                pass
+
+    return {defect_id: _scoring_facts(exposure) for defect_id, exposure in stored.items()}
 
 
 def _save_evidence(uploaded) -> str | None:
@@ -66,6 +173,14 @@ def _priority_line(breakdown: Mapping[str, Any], lang: str) -> str:
             shown = _status_label(str(value), lang)
         elif key == "age":
             shown = t("defects.age_days", lang, n=value)
+        elif key == "road":
+            shown = _road_label(value if isinstance(value, str) else None, lang)
+        elif key == "people":
+            shown = (
+                t("defects.people.unknown", lang)
+                if value is None
+                else t("defects.people.nearby", lang, n=value)
+            )
         else:
             shown = str(value)
         parts.append(f"{t('defects.priority.' + key, lang)}: {shown} ×{component['factor']}")
@@ -75,6 +190,17 @@ def _priority_line(breakdown: Mapping[str, Any], lang: str) -> str:
         score=breakdown["score"],
         components=" · ".join(parts),
     )
+
+
+def _exposure_note(ranked: list[dict[str, Any]], lang: str) -> None:
+    """Say where the cost factors came from, and where they are missing."""
+    st.caption(t("defects.exposure.source", lang))
+    no_road = sum(1 for item in ranked if item["priority"].get("road_class") is None)
+    no_people = sum(1 for item in ranked if not item["priority"].get("people_known"))
+    if no_road:
+        st.caption(t("defects.exposure.no_road", lang, n=no_road))
+    if no_people:
+        st.caption(t("defects.exposure.no_people", lang, n=no_people))
 
 
 def _history(defect_id: str, lang: str) -> None:
@@ -177,7 +303,9 @@ def render_defect_panel(
 ) -> None:
     """One defect: why it ranks where it does, its history, its actions."""
     suffix = f"-{key_suffix}" if key_suffix else ""
-    priority = defect.get("priority") or defect_rules.priority_breakdown(defect)
+    priority = defect.get("priority") or defect_rules.priority_breakdown(
+        defect, exposure=exposure_for([defect]).get(str(defect.get("defect_id")))
+    )
     st.caption(_priority_line(priority, lang))
     evidence = defect.get("evidence_path")
     if evidence and Path(str(evidence)).exists():
@@ -198,8 +326,11 @@ def render_defects(lang: str) -> None:
         st.caption(t("defects.empty", lang))
         return
 
-    ranked = defect_rules.rank_defects(rows)
+    ranked = defect_rules.rank_defects(
+        rows, exposure_by_id=exposure_for(rows)
+    )
     st.caption(t("defects.note", lang))
+    _exposure_note(ranked, lang)
 
     table = [
         {
@@ -207,6 +338,12 @@ def render_defects(lang: str) -> None:
             t("defects.col.type", lang): _family_label(item.get("damage_family"), lang),
             t("defects.col.reports", lang): item["priority"]["report_count"],
             t("defects.col.status", lang): _status_label(item["status"], lang),
+            t("defects.col.road", lang): _road_label(
+                item["priority"].get("road_class"), lang
+            ),
+            t("defects.col.people", lang): _people_cell(
+                item["priority"].get("sensitive_sites"), lang
+            ),
             t("defects.col.priority", lang): item["priority"]["score"],
             t("defects.col.age", lang): t(
                 "defects.age_days", lang, n=item["priority"]["age_days"]

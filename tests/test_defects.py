@@ -164,6 +164,8 @@ def test_priority_breaks_down_into_the_components_it_multiplied():
         "reports",
         "age",
         "status",
+        "road",
+        "people",
     ]
     assert breakdown["severity"] == 3.0
     assert breakdown["report_count"] == 5
