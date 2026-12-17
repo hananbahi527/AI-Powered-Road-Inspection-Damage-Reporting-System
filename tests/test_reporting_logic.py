@@ -268,8 +268,12 @@ def test_map_has_one_marker_per_report_with_valid_coordinates():
         make_report(report_id="bad", latitude=None, longitude=None),
     ]
     damage_map = logic.build_damage_map(reports)
-    markers = [child for child in damage_map._children.values() if isinstance(child, Marker)]
-    assert len(markers) == 2
+
+    def count_markers(element):  # markers sit inside a cluster, not on the map itself
+        children = element._children.values()
+        return sum(isinstance(child, Marker) + count_markers(child) for child in children)
+
+    assert count_markers(damage_map) == 2
 
 
 def test_map_is_empty_but_valid_without_reports():

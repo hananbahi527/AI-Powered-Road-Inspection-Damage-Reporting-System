@@ -38,21 +38,14 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 import folium
 
 from app.i18n import DEFAULT_LANGUAGE, is_rtl, t
-
-# --- Duplicate rule (issue #4) -------------------------------------------
-# Two reports are a possible duplicate when their coordinates are at most
-# 25 metres apart AND they share at least one damage category. 25 m is a
-# screening threshold for human review, not proof: phone GPS error, wide
-# roads, divided carriageways and two separate defects close together all
-# produce false matches or misses. A match is only a warning; reports are
-# never deleted, edited or merged automatically.
-DUPLICATE_DISTANCE_THRESHOLD_METERS = 25.0
-EARTH_RADIUS_METERS = 6_371_000.0
+from app.mapping import map_view
+from app.reports import duplicates
+from app.reports.duplicates import (
+    DUPLICATE_DISTANCE_THRESHOLD_METERS,
+    haversine_distance_meters,
+)
 
 # --- Map (issue #3) ------------------------------------------------------
-DEFAULT_MAP_CENTER = (30.0444, 31.2357)  # Cairo
-DEFAULT_MAP_ZOOM = 6
-SINGLE_MARKER_ZOOM = 15
 
 # Satellite imagery as the base layer: at the places citizens report from, the
 # OpenStreetMap base has almost no detail (Zewail City itself is not mapped),
@@ -188,21 +181,6 @@ def has_valid_coordinates(report: Mapping[str, Any]) -> bool:
     return math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180
 
 
-def haversine_distance_meters(
-    lat1: float, lon1: float, lat2: float, lon2: float
-) -> float:
-    """Great-circle distance in metres between two valid coordinates."""
-    phi1, phi2 = math.radians(lat1), math.radians(lat2)
-    d_phi = math.radians(lat2 - lat1)
-    d_lambda = math.radians(lon2 - lon1)
-    a = (
-        math.sin(d_phi / 2.0) ** 2
-        + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2.0) ** 2
-    )
-    a = min(1.0, max(0.0, a))
-    return 2.0 * EARTH_RADIUS_METERS * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
-
-
 # --- Report normalization ------------------------------------------------
 def parse_detections(value: Any) -> list[dict[str, Any]]:
     """Accept JSON text (as stored) or an already-parsed list."""
@@ -288,50 +266,20 @@ def find_possible_duplicates(
     threshold_meters: float = DUPLICATE_DISTANCE_THRESHOLD_METERS,
     require_same_category: bool = True,
 ) -> list[dict[str, Any]]:
-    """Return nearby reports that share a damage category, nearest first.
+    """Nearby reports that share a damage category, nearest first.
 
-    Pure function: the new report is not saved, and nothing is modified.
+    The rule lives in app/reports/duplicates.py; this only adapts the field names.
     """
-    if not has_valid_coordinates(new_report):
-        return []
-    threshold = float(threshold_meters)
-    if not math.isfinite(threshold) or threshold < 0:
-        raise ValueError("threshold_meters must be a finite non-negative number")
-
-    new_labels = damage_labels(parse_detections(new_report.get("detections")))
-    new_families = {damage_family(label) for label in new_labels} - {None}
-    new_lat = float(new_report["latitude"])
-    new_lon = float(new_report["longitude"])
-
-    matches: list[dict[str, Any]] = []
-    for record in existing_reports or []:
-        if not isinstance(record, Mapping):
-            continue
-        candidate = normalize_report(record)
-        if not has_valid_coordinates(candidate):
-            continue
-        distance = haversine_distance_meters(
-            new_lat, new_lon, float(candidate["latitude"]), float(candidate["longitude"])
-        )
-        if distance > threshold:
-            continue
-        candidate_labels = damage_labels(candidate["detections"])
-        candidate_families = {damage_family(label) for label in candidate_labels} - {None}
-        shared = sorted(new_families & candidate_families)
-        if require_same_category and not shared:
-            continue
-        matches.append(
-            {
-                "report_id": candidate["report_id"],
-                "distance_meters": round(distance, 1),
-                "shared_families": shared,
-                "shared_labels": sorted(set(new_labels) & set(candidate_labels)),
-                "timestamp": candidate["timestamp"],
-                "image_path": candidate["image_path"],
-            }
-        )
-    matches.sort(key=lambda item: item["distance_meters"])
-    return matches
+    matches = duplicates.find_possible_duplicates(
+        normalize_report(new_report),
+        [normalize_report(item) for item in existing_reports or [] if isinstance(item, Mapping)],
+        threshold_meters,
+        require_same_category,
+    )
+    adapted = [duplicates.adapt_duplicate_match_for_dashboard(match) for match in matches]
+    for match in adapted:
+        match["distance_meters"] = round(match["distance_meters"], 1)
+    return adapted
 
 
 # --- Readable summary of a detection result ------------------------------
@@ -518,66 +466,22 @@ def _popup_html(
 def build_damage_map(
     reports: Iterable[Mapping[str, Any]] | None,
     lang: str = DEFAULT_LANGUAGE,
-    center: tuple[float, float] = DEFAULT_MAP_CENTER,
-    zoom: int = DEFAULT_MAP_ZOOM,
 ) -> folium.Map:
-    """Build a Folium map with one marker per report that has valid coordinates."""
-    points: list[tuple[dict[str, Any], float, float]] = []
-    for record in reports or []:
-        if not isinstance(record, Mapping):
-            continue
-        report = normalize_report(record)
-        if has_valid_coordinates(report):
-            points.append((report, float(report["latitude"]), float(report["longitude"])))
+    """The specialists' map: app/mapping/map_view.py with the dashboard's texts."""
+    from html import escape
 
-    latitudes = [point[1] for point in points]
-    longitudes = [point[2] for point in points]
-    spread = (
-        max(max(latitudes) - min(latitudes), max(longitudes) - min(longitudes))
-        if points
-        else 0.0
+    records = [normalize_report(item) for item in reports or [] if isinstance(item, Mapping)]
+    damage_map = map_view.build_damage_map(
+        records,
+        enable_locate=False,
+        popup_html=lambda report, lat, lon: _popup_html(report, lat, lon, lang),
+        tooltip_text=lambda report: escape(
+            t("map.tooltip", lang, id=report.get("report_id"))
+        ),
+        layer_names=(t("map.layer.street", lang), t("map.layer.imagery", lang)),
+        satellite_first=True,
+        same_spot_degrees=CLUSTER_SPREAD_DEGREES,
     )
-    if len(points) == 1:
-        location = [points[0][1], points[0][2]]
-        zoom_start = SINGLE_MARKER_ZOOM
-    elif points and spread <= CLUSTER_SPREAD_DEGREES:
-        # Reports on the same corner: stay at street level instead of letting
-        # fit_bounds zoom out to the whole country.
-        location = [points[-1][1], points[-1][2]]
-        zoom_start = SINGLE_MARKER_ZOOM
-    else:
-        location = [center[0], center[1]]
-        zoom_start = zoom
-
-    damage_map = folium.Map(
-        location=location,
-        zoom_start=zoom_start,
-        control_scale=True,
-        tiles=IMAGERY_TILES,
-        attr=IMAGERY_ATTRIBUTION,
-        name=t("map.layer.imagery", lang),
-    )
-    folium.TileLayer(
-        STREET_TILES, name=t("map.layer.street", lang), show=False
-    ).add_to(damage_map)
-    folium.LayerControl(collapsed=True).add_to(damage_map)
-
-    for report, latitude, longitude in points:
-        families = {damage_family(label) for label in damage_labels(report["detections"])}
-        colour = "red" if "D40" in families else "orange"
-        folium.Marker(
-            location=[latitude, longitude],
-            popup=folium.Popup(
-                _popup_html(report, latitude, longitude, lang), max_width=300
-            ),
-            tooltip=t("map.tooltip", lang, id=report.get("report_id")),
-            icon=folium.Icon(color=colour, icon="info-sign"),
-        ).add_to(damage_map)
-
-    if len(points) > 1 and spread > CLUSTER_SPREAD_DEGREES:
-        damage_map.fit_bounds(
-            [[min(latitudes), min(longitudes)], [max(latitudes), max(longitudes)]]
-        )
     return quiet_attribution(damage_map)
 
 
