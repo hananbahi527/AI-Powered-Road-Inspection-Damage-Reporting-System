@@ -56,7 +56,10 @@ from app import storage
 from app.reporting import logic
 from app.reporting.clusters_view import render_clusters
 from app.reporting.defects_view import render_defects
+from app.reporting.export_view import render_export
+from app.reporting.import_view import render_bulk_import
 from app.reporting.photos import prepare_photo
+from app.reporting import spam_guard
 from app.reporting.uploads import (
     MAX_UPLOAD_MB,
     discard as _discard_upload_dir,
@@ -68,6 +71,7 @@ from app.reporting.report_view import (
     friendly_name,
     render_report_page,
 )
+from app.reporting.track_view import render_track_page
 from app.reporting.ui import (
     block as _block,
     card_head as _card_head,
@@ -195,7 +199,7 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 [data-testid="stCaptionContainer"] p{ color:var(--mt-ink-3); font-size:.82rem; line-height:1.55; }
 
 /* --- page wrappers: the citizen page reads as a form, the board as a board --- */
-.st-key-page-report{ max-width:900px; margin:0 auto; gap:1.15rem !important; }
+.st-key-page-report, .st-key-page-track{ max-width:900px; margin:0 auto; gap:1.15rem !important; }
 .st-key-page-specialists{ max-width:100%; gap:1.15rem !important; }
 
 /* --- sidebar --- */
@@ -257,8 +261,9 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .st-key-upload-card, .st-key-result-card, .st-key-location-card, .st-key-saved-card,
 .st-key-map-card, .st-key-table-card, .st-key-breakdown-card, .st-key-empty-card,
 .st-key-defects-card, .st-key-ready-card, .st-key-storage-card, .st-key-clusters-card,
+.st-key-export-card,
 .st-key-detail-photo, .st-key-detail-analysis, .st-key-detail-nearby,
-.st-key-detail-defect{
+.st-key-detail-defect, .st-key-track-card, .st-key-track-history{
   background:var(--mt-surface); border:1px solid var(--mt-line); border-radius:var(--mt-radius);
   padding:1.35rem 1.4rem 1.4rem; box-shadow:var(--mt-shadow); gap:.75rem !important;
 }
@@ -448,7 +453,7 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 """
 
 RTL_CSS = """
-[data-testid="stSidebarUserContent"], .st-key-page-report, .st-key-page-specialists{ direction:rtl; }
+[data-testid="stSidebarUserContent"], .st-key-page-report, .st-key-page-specialists, .st-key-page-track{ direction:rtl; }
 [data-testid="stSidebar"]{ border-right:0; border-left:1px solid var(--mt-line); }
 [data-testid="stMainBlockContainer"] :is(h1,h2,h3,h4,h5,h6){ text-align:right !important; line-height:1.45; }
 [data-testid="stMainBlockContainer"] h1{ font-size:1.85rem; line-height:1.85 !important; letter-spacing:0 !important; margin:0 0 .5rem; }
@@ -588,6 +593,43 @@ def run_detection(uploaded, lang: str) -> dict | None:
 
 
 # --- Saving --------------------------------------------------------------
+# Set once when the model cannot be loaded, so a batch of photos does not
+# retry the download for every row.
+_IMPORT_DETECTION_PROBLEM = ""
+
+
+def import_detection(data: bytes, name: str) -> dict:
+    """Detect on one imported photo. Raises when the detector cannot run.
+
+    A row whose photo cannot be analysed is still imported; the batch reports
+    the failure and keeps the row's place, type and note.
+    """
+    global _IMPORT_DETECTION_PROBLEM
+    if _IMPORT_DETECTION_PROBLEM:
+        raise RuntimeError(_IMPORT_DETECTION_PROBLEM)
+    try:
+        weights = model_weights()
+    except Exception as exc:
+        _IMPORT_DETECTION_PROBLEM = f"{type(exc).__name__}: {exc}"[:200]
+        raise
+    suffix = Path(name or "photo.jpg").suffix.lower()
+    if suffix not in {".jpg", ".jpeg", ".png"}:
+        suffix = ".jpg"
+    # The detector needs a file, so the row's photo goes through the same temp
+    # folder rules as a citizen's upload: removed as soon as the detector is
+    # done with it, whether it found anything or not.
+    folder = _new_upload_dir()
+    try:
+        source = folder / f"import{suffix}"
+        source.write_bytes(data)
+        result = detect_road_damage(
+            source, model_path=weights, output_dir=str(ANNOTATED_DIR)
+        )
+        return result.to_dict()
+    finally:
+        _discard_upload_dir(folder)
+
+
 def _stored_photo(data: bytes | None) -> tuple[bytes | None, str]:
     """Shrink the photo before it is stored; keep it as it came if that fails."""
     if not data:
@@ -864,6 +906,11 @@ def page_report(lang: str) -> None:
             if not ok:
                 st.error(t("report.save_failed", lang, problem=problem))
                 return
+            # Too many reports from one device in a short time is spam; the
+            # message says how long to wait. Nothing about the report's content
+            # is looked at, so a second report of another pothole counts the same.
+            if spam_guard.blocked(lang):
+                return
 
             existing, _ = load_reports()
             candidate = {
@@ -881,6 +928,7 @@ def page_report(lang: str) -> None:
                 st.error(t("report.save_failed", lang, problem=str(exc)[:200]))
                 return
 
+            spam_guard.note_sent()
             results = notify_new_report(report, config.settings(), lang)
             st.session_state["saved"] = {
                 "report": report,
@@ -1171,6 +1219,8 @@ def page_specialists(lang: str) -> None:
                         st.rerun()
                 st.caption(t("detail.pick", lang))
 
+        render_export(lang, reports, database.get_defects() if database is not None else [])
+
         with st.container(key="defects-card"):
             _html(_card_head(t("defects.title", lang)))
             render_defects(lang)
@@ -1181,6 +1231,10 @@ def page_specialists(lang: str) -> None:
             database.get_defects() if database is not None else [],
             open_report=_open_report,
         )
+
+    render_bulk_import(
+        lang, detect=import_detection, image_dir=IMAGES_DIR
+    )
 
     if reports:
         latest_report = max(reports, key=lambda item: item.get("timestamp") or "")
@@ -1217,9 +1271,15 @@ def main() -> None:
     if lang not in LANGUAGES:
         lang = DEFAULT_LANGUAGE
 
-    # ?page=specialists opens the map directly, handy for a projector or a link.
+    # ?page=specialists opens the map directly, handy for a projector or a link;
+    # ?page=track opens the citizen's lookup page the same way.
     wanted = str(st.query_params.get("page", "")).strip().lower()
-    start = 1 if wanted in {"specialists", "map", "dashboard"} else 0
+    if wanted in {"specialists", "map", "dashboard"}:
+        start = 1
+    elif wanted == "track":
+        start = 2
+    else:
+        start = 0
 
     with st.sidebar:
         _style(lang)
@@ -1239,20 +1299,23 @@ def main() -> None:
         st.divider()
         page = st.radio(
             t("common.page", lang),
-            ["report", "specialists"],
+            ["report", "specialists", "track"],
             index=start,
-            format_func=lambda code: t(
-                "nav.report" if code == "report" else "nav.specialists", lang
-            ),
+            format_func=lambda code: t(f"nav.{code}", lang),
             key="page_choice",
         )
         st.divider()
         st.caption(t("sidebar.note", lang))
 
-    wrapper = "page-specialists" if page == "specialists" else "page-report"
+    wrapper = {
+        "specialists": "page-specialists",
+        "track": "page-track",
+    }.get(page, "page-report")
     with st.container(key=wrapper):
         if page == "specialists":
             page_specialists(lang)
+        elif page == "track":
+            render_track_page(lang)
         else:
             page_report(lang)
 

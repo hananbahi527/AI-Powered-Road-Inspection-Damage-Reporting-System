@@ -700,6 +700,298 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "The last change is itself an undo, so there is nothing further to undo.",
         "ar": "آخر تغيير هو نفسه تراجع، فمفيش حاجة تانية ترجعها.",
     },
+    # --- specialists: bulk import ---------------------------------------
+    "import.title": {"en": "Import a batch of reports", "ar": "استيراد دفعة بلاغات"},
+    "import.intro": {
+        "en": "A survey or a contractor's file, in one go. Every row enters the same "
+        "pipeline as a citizen's report: it is stored, grouped into a defect, counted "
+        "in an area and drawn on the map. A row with a photo gets the detector run on it.",
+        "ar": "ملف مسح ميداني أو ملف مقاول، مرة واحدة. كل صف بيدخل نفس مسار بلاغ "
+        "المواطن: بيتخزن، ويتجمع في عيب، ويتحسب في منطقة، ويظهر على الخريطة. "
+        "والصف اللي معاه صورة الموديل بيشتغل عليها.",
+    },
+    "import.columns": {
+        "en": "Columns: latitude, longitude (both required), type, note, date, photo. "
+        "Header names are read in English or Arabic, in any order, and a date without "
+        "a timezone is Cairo time.",
+        "ar": "الأعمدة: خط العرض وخط الطول (مطلوبين)، نوع الضرر، ملاحظة، التاريخ، "
+        "الصورة. أسماء الأعمدة تتقري بالعربي أو الإنجليزي وبأي ترتيب، "
+        "وأي تاريخ من غير توقيت بيتحسب بتوقيت القاهرة.",
+    },
+    "import.file": {"en": "Batch file (CSV or XLSX)", "ar": "ملف الدفعة (CSV أو XLSX)"},
+    "import.photos": {
+        "en": "Photos, named like the rows (optional)",
+        "ar": "الصور، بأسماء زي الصفوف (اختياري)",
+    },
+    "import.preview": {"en": "Read the file", "ar": "اقرا الملف"},
+    "import.confirm": {"en": "Import {n} reports", "ar": "استورد {n} بلاغ"},
+    "import.preview_title": {"en": "What will be imported", "ar": "اللي هيتستورد"},
+    "import.preview_side": {
+        "en": "{ready} of {total} rows ready",
+        "ar": "{ready} من {total} صف جاهز",
+    },
+    "import.note.hint": {
+        "en": "Rows with a bad location or an unreadable date are skipped. A warning "
+        "does not stop a row: it is imported without the photo or the type. Nothing "
+        "is written until you press import.",
+        "ar": "الصفوف اللي فيها مكان غلط أو تاريخ مش مفهوم بتتخطى. التنبيه مش بيمنع "
+        "الصف: بيتسجل من غير الصورة أو النوع. مفيش حاجة بتتكتب قبل ما تدوس استيراد.",
+    },
+    "import.progress": {
+        "en": "Importing {done} of {total}",
+        "ar": "بيستورد {done} من {total}",
+    },
+    "import.photo_too_big": {
+        "en": "Left out, too large for one batch: {names}",
+        "ar": "اتشالت لأنها كبيرة على دفعة واحدة: {names}",
+    },
+    "import.ignored_columns": {
+        "en": "Columns that were ignored: {names}",
+        "ar": "أعمدة اتجاهلت: {names}",
+    },
+    "import.unmatched_photos": {
+        "en": "Photos no row asked for: {names}",
+        "ar": "صور مفيش صف بيطلبها: {names}",
+    },
+    "import.result_title": {"en": "Import result", "ar": "نتيجة الاستيراد"},
+    "import.result_side": {"en": "{imported} imported", "ar": "{imported} اتسجل"},
+    "import.result.counts": {
+        "en": "{imported} imported, {skipped} skipped, {failed} failed.",
+        "ar": "{imported} اتسجل، {skipped} اتخطى، {failed} فشل.",
+    },
+    "import.result.none": {
+        "en": "No row in this file can be imported yet. Fix the file and read it again.",
+        "ar": "مفيش صف في الملف ده ينفع يتستورد دلوقتي. صلّح الملف واقراه تاني.",
+    },
+    "import.result.clear": {"en": "Clear the result", "ar": "امسح النتيجة"},
+    "import.col.row": {"en": "Row", "ar": "الصف"},
+    "import.col.location": {"en": "Location", "ar": "الموقع"},
+    "import.col.type": {"en": "Damage type", "ar": "نوع الضرر"},
+    "import.col.note": {"en": "Note", "ar": "ملاحظة"},
+    "import.col.date": {"en": "Date", "ar": "التاريخ"},
+    "import.col.status": {"en": "Status", "ar": "الحالة"},
+    "import.col.why": {"en": "Why", "ar": "السبب"},
+    "import.col.report": {"en": "Report", "ar": "البلاغ"},
+    "import.col.notes": {"en": "What happened", "ar": "اللي حصل"},
+    "import.status.ready": {"en": "Ready", "ar": "جاهز"},
+    "import.status.imported": {"en": "Imported", "ar": "اتسجل"},
+    "import.status.skipped": {"en": "Skipped", "ar": "اتخطى"},
+    "import.status.failed": {"en": "Failed", "ar": "فشل"},
+    "import.problem.latitude_missing": {
+        "en": "No latitude",
+        "ar": "مفيش خط عرض",
+    },
+    "import.problem.latitude_not_number": {
+        "en": "Latitude is not a number",
+        "ar": "خط العرض مش رقم",
+    },
+    "import.problem.latitude_out_of_range": {
+        "en": "Latitude is out of range",
+        "ar": "خط العرض بره النطاق",
+    },
+    "import.problem.longitude_missing": {
+        "en": "No longitude",
+        "ar": "مفيش خط طول",
+    },
+    "import.problem.longitude_not_number": {
+        "en": "Longitude is not a number",
+        "ar": "خط الطول مش رقم",
+    },
+    "import.problem.longitude_out_of_range": {
+        "en": "Longitude is out of range",
+        "ar": "خط الطول بره النطاق",
+    },
+    "import.problem.date_invalid": {
+        "en": "Date is not readable",
+        "ar": "التاريخ مش مفهوم",
+    },
+    "import.warning.type_unknown": {
+        "en": "Unknown damage type",
+        "ar": "نوع الضرر مش معروف",
+    },
+    "import.warning.note_truncated": {
+        "en": "Note was cut to 500 characters",
+        "ar": "الملاحظة اتقصت لـ 500 حرف",
+    },
+    "import.warning.photo_missing": {
+        "en": "Photo not uploaded",
+        "ar": "الصورة مش مرفوعة",
+    },
+    "import.warning.photo_unreadable": {
+        "en": "Photo could not be read",
+        "ar": "الصورة مش مقروءة",
+    },
+    "import.warning.detection_failed": {
+        "en": "The detector could not run",
+        "ar": "الموديل مشتغلش على الصورة",
+    },
+    "import.warning.type_mismatch": {
+        "en": "Photo shows another type",
+        "ar": "الصورة بتور نوع تاني",
+    },
+    "import.warning.possible_duplicate": {
+        "en": "Possible duplicate",
+        "ar": "تكرار محتمل",
+    },
+    "import.error.no_file": {
+        "en": "Choose a batch file first.",
+        "ar": "اختار ملف الدفعة الأول.",
+    },
+    "import.error.empty_file": {
+        "en": "The file is empty.",
+        "ar": "الملف فاضي.",
+    },
+    "import.error.unsupported_format": {
+        "en": "Only CSV and XLSX files are read.",
+        "ar": "بنقرا ملفات CSV و XLSX بس.",
+    },
+    "import.error.unreadable": {
+        "en": "The file could not be opened.",
+        "ar": "الملف مش اتفتح.",
+    },
+    "import.error.no_rows": {
+        "en": "The file has no rows under its header.",
+        "ar": "الملف مفيهوش صفوف تحت العنوان.",
+    },
+    "import.error.missing_columns": {
+        "en": "The file needs a latitude and a longitude column.",
+        "ar": "الملف محتاج عمود خط عرض وعمود خط طول.",
+    },
+    "import.error.too_many_rows": {
+        "en": "A batch is at most {n} rows. Split the file and import it in parts.",
+        "ar": "أقصى دفعة {n} صف. قسّم الملف واستورده على أجزاء.",
+    },
+    "import.error.xlsx_unavailable": {
+        "en": "Reading XLSX needs the openpyxl package. Export the sheet as CSV instead.",
+        "ar": "قراية XLSX محتاجة مكتبة openpyxl. صدّر الشيت CSV واستورده.",
+    },
+    # --- citizen: track one report --------------------------------------
+    "nav.track": {"en": "Track a report", "ar": "تابع بلاغك"},
+    "track.title": {"en": "Track your report", "ar": "تابع بلاغك"},
+    "track.eyebrow": {"en": "Citizen tracking", "ar": "متابعة البلاغ"},
+    "track.lede": {
+        "en": "Type the number you were given when you sent the report. No account, no "
+        "password.",
+        "ar": "اكتب الرقم اللي ظهرلك لما بعت البلاغ. مفيش حساب ولا باسورد.",
+    },
+    "track.number_label": {"en": "Report number", "ar": "رقم البلاغ"},
+    "track.number_placeholder": {
+        "en": "MTB-0007",
+        "ar": "مثال: MTB-0007",
+    },
+    "track.button": {"en": "Show my report", "ar": "وريني بلاغي"},
+    "track.invalid": {
+        "en": "That does not look like a report number. Try something like MTB-0007.",
+        "ar": "ده مش شكل رقم بلاغ. جرّب حاجة زي MTB-0007.",
+    },
+    "track.not_found": {
+        "en": "There is no report with the number {number}.",
+        "ar": "مفيش بلاغ بالرقم {number}.",
+    },
+    "track.not_found_hint": {
+        "en": "Check the number on the screen that appeared after you sent the report.",
+        "ar": "اتأكد من الرقم اللي كان في الشاشة اللي ظهرت بعد ما بعت البلاغ.",
+    },
+    "track.where_number": {
+        "en": "The number is shown once the report is sent, and it never changes.",
+        "ar": "الرقم بيظهر بعد ما البلاغ يتبعت، وما بيتغيّرش.",
+    },
+    "track.found_title": {"en": "Report {number}", "ar": "البلاغ {number}"},
+    "track.status.waiting": {
+        "en": "Waiting for a specialist",
+        "ar": "مستني مختص",
+    },
+    "track.status_line": {
+        "en": "Where it stands: {status}",
+        "ar": "واقف فين: {status}",
+    },
+    "track.field.date": {"en": "Sent", "ar": "اتبعت"},
+    "track.field.type": {"en": "What was found", "ar": "اللي اتلقى"},
+    "track.field.place": {"en": "Place", "ar": "المكان"},
+    "track.field.note": {"en": "Your note", "ar": "ملاحطتك"},
+    "track.open_map": {
+        "en": "Open the place on a map",
+        "ar": "افتح المكان على الخريطة",
+    },
+    "track.history_title": {
+        "en": "What happened so far",
+        "ar": "اللي حصل لحد دلوقتي",
+    },
+    "track.col.when": {"en": "When", "ar": "امتى"},
+    "track.col.move": {"en": "Change", "ar": "التغيير"},
+    # --- citizen: spam guard --------------------------------------------
+    "spam.blocked": {
+        "en": "Too many reports have come from this device in a short time "
+        "({limit} in a few minutes). Try again in about {minutes} minutes.",
+        "ar": "بلاغات كتيرة جاية من الجهاز ده في وقت قصير "
+        "({limit} في كام دقيقة). جرّب تاني بعد حوالي {minutes} دقيقة.",
+    },
+    "spam.blocked_hint": {
+        "en": "This only limits how many reports one device sends at once. A "
+        "report you already sent is never lost, and reporting another damaged "
+        "spot later works normally.",
+        "ar": "الحد ده على عدد البلاغات من جهاز واحد في وقت واحد بس. "
+        "أي بلاغ بعته قبل كده مش بيضيع، وتقدر تبلغ عن مكان تاني بعدين عادي.",
+    },
+    # --- specialists: CSV export ----------------------------------------
+    "export.title": {"en": "Export", "ar": "تصدير"},
+    "export.caption": {
+        "en": "The two tables as CSV, for a spreadsheet, a report or the "
+        "maintenance contractor. What you narrow to here is what the file holds.",
+        "ar": "الجدولين كملف CSV، للاكسل أو لتقرير أو لمقاول الصيانة. "
+        "اللي تضيقه هنا هو اللي هيكون في الملف.",
+    },
+    "export.filter_type": {
+        "en": "Damage type (all when empty)",
+        "ar": "نوع الضرر (الكل لو فاضي)",
+    },
+    "export.filter_status": {
+        "en": "Status (all when empty)",
+        "ar": "الحالة (الكل لو فاضي)",
+    },
+    "export.counts": {
+        "en": "In the files: {reports} reports, {defects} defects.",
+        "ar": "جوه الملفات: {reports} بلاغ، {defects} عيب.",
+    },
+    "export.narrowed_by": {
+        "en": "Damage types: {names}",
+        "ar": "أنواع الضرر: {names}",
+    },
+    "export.narrowed_by_status": {
+        "en": "Statuses: {names}",
+        "ar": "الحالات: {names}",
+    },
+    "export.reports_button": {
+        "en": "Download the reports",
+        "ar": "نزّل البلاغات",
+    },
+    "export.defects_button": {
+        "en": "Download the defects",
+        "ar": "نزّل العيوب",
+    },
+    "export.yes": {"en": "Yes", "ar": "أيوه"},
+    "export.no": {"en": "No", "ar": "لأ"},
+    "export.col.report": {"en": "Report", "ar": "البلاغ"},
+    "export.col.date": {"en": "Date (Cairo)", "ar": "التاريخ (القاهرة)"},
+    "export.col.type": {"en": "Damage type", "ar": "نوع الضرر"},
+    "export.col.latitude": {"en": "Latitude", "ar": "خط العرض"},
+    "export.col.longitude": {"en": "Longitude", "ar": "خط الطول"},
+    "export.col.defect_status": {"en": "Repair status", "ar": "حالة الإصلاح"},
+    "export.col.duplicate": {"en": "Possible duplicate", "ar": "تكرار محتمل"},
+    "export.col.note": {"en": "Note", "ar": "ملاحظة"},
+    "export.col.report_id": {"en": "Report ID", "ar": "معرّف البلاغ"},
+    "export.col.defect": {"en": "Defect", "ar": "العيب"},
+    "export.col.status": {"en": "Status", "ar": "الحالة"},
+    "export.col.priority": {"en": "Priority", "ar": "الأولوية"},
+    "export.col.reports": {"en": "Reports", "ar": "البلاغات"},
+    "export.col.age": {"en": "Age (days)", "ar": "العمر (يوم)"},
+    "export.col.first": {"en": "First report", "ar": "أول بلاغ"},
+    "export.col.last": {"en": "Last report", "ar": "آخر بلاغ"},
+    "export.col.defect_id": {"en": "Defect ID", "ar": "معرّف العيب"},
+    "track.no_history": {
+        "en": "Nothing has changed yet: a specialist has not looked at this report so far.",
+        "ar": "مفيش تغيير لسه: المختصين ما بصوش على البلاغ ده لحد دلوقتي.",
+    },
 }
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
