@@ -287,23 +287,23 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
   color:var(--mt-canvas) !important; font-weight:700 !important;
   font-size:.9rem !important; letter-spacing:.01em; line-height:1.5 !important;
 }
-/* The report number once a report is sent: the one thing the citizen must keep,
-   so it gets its own block on the canvas instead of a line inside the success box. */
+/* The report number once a report is sent: the one thing the citizen must keep.
+   Plain text on the card, set large and bold, so it reads at a glance without
+   a panel of its own. */
 .mt-receipt{
-  display:flex; flex-direction:column; gap:.3rem; align-items:flex-start;
-  background:var(--mt-canvas); border:1px solid var(--mt-accent);
-  border-radius:12px; padding:1rem 1.15rem;
+  display:flex; flex-direction:column; gap:.2rem; align-items:flex-start;
+  margin-bottom:.35rem;
 }
 .mt-receipt p.mt-receipt-label{
-  margin:0; font-size:.72rem; font-weight:600; letter-spacing:.09em;
-  text-transform:uppercase; color:var(--mt-ink-3); line-height:1.4;
+  margin:0; font-size:.72rem; font-weight:700; letter-spacing:.1em;
+  text-transform:uppercase; color:var(--mt-ink-2); line-height:1.4;
 }
 .mt-receipt p.mt-receipt-number{
-  margin:0; font-family:var(--mt-mono); font-size:1.65rem; font-weight:700;
-  letter-spacing:.02em; color:var(--mt-ink); line-height:1.25;
+  margin:0; font-family:var(--mt-mono); font-size:1.9rem; font-weight:700;
+  letter-spacing:.03em; color:var(--mt-ink); line-height:1.2;
 }
 .mt-receipt p.mt-receipt-note{
-  margin:0; font-size:.82rem; color:var(--mt-ink-2); line-height:1.5;
+  margin:0; font-size:.85rem; color:var(--mt-ink-2); line-height:1.5;
 }
 /* This one caption sits on the page gradient instead of on a card, so it carries
    its own soft dark backing and a lighter tone to stay readable over any band. */
