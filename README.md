@@ -40,6 +40,7 @@
 - **Specialists page.** A map of saved reports, a table with the comment column, a damage breakdown, and a duplicate warning for reports within 25 m that share a damage type. The page asks for an access code.
 - **Notification preview.** The specialist message is assembled and shown on the page. It is not sent.
 - **Priority by cost.** Reports are grouped into defects, and the defects are ranked by what they cost rather than by size: damage type, how many people reported it, how long it has been open, its status, the class of the road it sits on and how many schools, hospitals or clinics are within 300 m. The last two come from OpenStreetMap. Each row shows the factors behind its score.
+- **Proof of repair.** When a specialist marks a defect fixed, the person holding the report number is asked one question on the tracking page - was it actually fixed? "Yes" closes the defect, "No, still broken" puts it back with the maintenance team, and both are recorded against the defect with a timestamp. The specialists' board says, per defect, whether the fix was confirmed, disputed, or not yet checked.
 - **Languages.** English by default, Arabic one click away on the EN / عربي switch at the top of either page, with a right-to-left layout.
 
 ## Demo limits

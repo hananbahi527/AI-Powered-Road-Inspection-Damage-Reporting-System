@@ -310,6 +310,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "defects.col.age": {"en": "Open for", "ar": "مفتوح من"},
     "defects.col.road": {"en": "Road class", "ar": "نوع الطريق"},
     "defects.col.people": {"en": "Sensitive sites nearby", "ar": "أماكن حساسة قريبة"},
+    "defects.col.citizen_check": {"en": "Citizen check", "ar": "تأكيد المواطن"},
     "defects.family.D00": {"en": "Longitudinal crack", "ar": "شرخ طولي"},
     "defects.family.D10": {"en": "Transverse crack", "ar": "شرخ عرضي"},
     "defects.family.D20": {"en": "Alligator crack", "ar": "شرخ تمساحي"},
@@ -321,6 +322,19 @@ STRINGS: dict[str, dict[str, str]] = {
     "defects.status.fixed": {"en": "Fixed", "ar": "اتصلح"},
     "defects.status.confirmed": {"en": "Fix confirmed", "ar": "اتأكد الإصلاح"},
     "defects.status.rejected": {"en": "Rejected", "ar": "مرفوض"},
+    "defects.check.confirmed": {"en": "Confirmed fixed", "ar": "أكد إنه اتصلح"},
+    "defects.check.disputed": {"en": "Still broken", "ar": "لسه بايظ"},
+    "defects.check.none": {"en": "Not checked yet", "ar": "لسه ماتأكدش"},
+    "defects.check.line": {
+        "en": "Citizen check: {answer} · report {number} · {at}",
+        "ar": "تأكيد المواطن: {answer} · البلاغ {number} · {at}",
+    },
+    "defects.check.hint": {
+        "en": "The person who reported it is asked on the tracking page once a "
+        "repair is marked fixed. No answer means unconfirmed, not fixed.",
+        "ar": "اللي بلّغ بيسأله في صفحة تتبع البلاغ بعد ما الإصلاح يتسجل. "
+        "مفيش رد معناه مش متأكد، مش إنه اتصلح.",
+    },
     "defects.age_days": {"en": "{n} days", "ar": "{n} يوم"},
     "defects.road.motorway": {"en": "Motorway", "ar": "طريق سريع"},
     "defects.road.trunk": {"en": "Trunk road", "ar": "طريق رئيسي سريع"},
@@ -982,6 +996,54 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "track.col.when": {"en": "When", "ar": "امتى"},
     "track.col.move": {"en": "Change", "ar": "التغيير"},
+    # --- citizen: did the repair hold? ----------------------------------
+    "track.check.title": {"en": "Did the repair hold?", "ar": "الإصلاح صمد؟"},
+    "track.check.body": {
+        "en": "A specialist marked this defect fixed on {at}. Was the damage "
+        "actually repaired? You can answer once with this report number.",
+        "ar": "مختص سجّل إن العطل اتصلح يوم {at}. هل الضرر اتصلح فعلاً في "
+        "الشارع؟ تقدر ترد مرة واحدة برقم البلاغ ده.",
+    },
+    "track.check.yes": {"en": "Yes, it is fixed", "ar": "أيوه، اتصلح"},
+    "track.check.no": {"en": "No, still broken", "ar": "لأ، لسه بايظ"},
+    "track.check.answered_title": {"en": "Your answer", "ar": "ردّك"},
+    "track.check.answered": {
+        "en": "You answered on {at}.",
+        "ar": "ردّيت يوم {at}.",
+    },
+    "track.check.disputed_next": {
+        "en": "The defect went back to the maintenance team.",
+        "ar": "العطل رجع لفريق الصيانة.",
+    },
+    "track.check.thanks_confirmed": {
+        "en": "Thanks. Recorded on {at}: fixed.",
+        "ar": "شكراً. اتسجل يوم {at}: اتصلح.",
+    },
+    "track.check.thanks_disputed": {
+        "en": "Thanks. Recorded on {at}: still broken. The defect went back to "
+        "the maintenance team.",
+        "ar": "شكراً. اتسجل يوم {at}: لسه بايظ. العطل رجع لفريق الصيانة.",
+    },
+    "track.check.error.not_marked": {
+        "en": "This defect is not marked fixed, so there is nothing to confirm yet.",
+        "ar": "العطل مش متسجل إنه اتصلح، فمفيش حاجة تتأكد لسه.",
+    },
+    "track.check.error.already_answered": {
+        "en": "This report number has already answered for this defect.",
+        "ar": "رقم البلاغ ده رد قبل كده على العطل ده.",
+    },
+    "track.check.error.unknown_answer": {
+        "en": "That answer is not one of the two choices.",
+        "ar": "الرد ده مش واحد من الاختيارين.",
+    },
+    "track.check.error.no_report": {
+        "en": "An answer needs the report number it came from.",
+        "ar": "الرد محتاج رقم البلاغ اللي جه منه.",
+    },
+    "track.check.error.gone": {
+        "en": "This defect is no longer on the board, so the answer was not saved.",
+        "ar": "العطل ده مش موجود على اللوحة، فالرد ماتحفظش.",
+    },
     # --- citizen: spam guard --------------------------------------------
     "spam.blocked": {
         "en": "Too many reports have come from this device in a short time "

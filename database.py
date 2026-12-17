@@ -12,6 +12,8 @@ get_defect(defect_id: str) -> dict | None
 get_defect_events(defect_id: str) -> list[dict]
 apply_defect_transition(defect_id, to_status, note=..., evidence_path=...) -> dict
 undo_last_defect_event(defect_id) -> dict
+get_repair_checks(defect_id=None) -> list[dict]
+add_repair_check(defect_id, report_no, answer) -> dict
 
 Two tables carry the defect workflow next to ``reports``:
 
@@ -19,6 +21,9 @@ Two tables carry the defect workflow next to ``reports``:
   Several reports point at one defect through ``reports.defect_id``.
 * ``defect_events``: every status change, with its time, note and the repair
   photo that was offered as evidence.
+* ``repair_checks``: the citizen's answer, when the person who reported a
+  defect says whether the repair held (``app/reports/repair_check.py``). One
+  row per defect per report number, with the answer and when it was given.
 
 Grouping and the allowed status moves live in ``app/reporting/defects.py``;
 this module only stores the result. Nothing here merges or deletes a report.
@@ -87,6 +92,7 @@ from typing import Any, Mapping
 
 from app import storage
 from app.reports import defects as defect_rules
+from app.reports import repair_check as repair_rules
 
 DB_PATH = Path(os.environ.get("MATAB_DB_PATH", Path(__file__).with_name("matab.db")))
 
@@ -147,6 +153,17 @@ CREATE TABLE IF NOT EXISTS defect_events (
 )
 """
 
+_REPAIR_CHECKS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS repair_checks (
+    check_id TEXT PRIMARY KEY,
+    defect_id TEXT NOT NULL,
+    report_no INTEGER NOT NULL,
+    answer TEXT NOT NULL CHECK (answer IN ('confirmed', 'disputed')),
+    at TEXT NOT NULL,
+    UNIQUE (defect_id, report_no)
+)
+"""
+
 _COMMENT_LIMIT = 500
 
 # Prefix of the note an undo writes, so a second undo can be refused.
@@ -170,12 +187,14 @@ def _schema_statements(dialect: str) -> tuple[str, ...]:
             _IMAGES_TABLE.format(blob="BYTEA"),
             _DEFECT_SCHEMA,
             _DEFECT_EVENTS_SCHEMA,
+            _REPAIR_CHECKS_SCHEMA,
         )
     return (
         _REPORTS_TABLE.format(json_check=" CHECK (json_valid(detections))"),
         _IMAGES_TABLE.format(blob="BLOB"),
         _DEFECT_SCHEMA,
         _DEFECT_EVENTS_SCHEMA,
+        _REPAIR_CHECKS_SCHEMA,
     )
 
 
@@ -677,6 +696,46 @@ def save_defect_exposure(
         )
 
 
+def _move(
+    connection,
+    defect_id: str,
+    to_status: str,
+    *,
+    note: Any = None,
+    evidence_path: Any = None,
+    actor: str = "specialist",
+) -> None:
+    """Write one status move on an open connection, or raise and write nothing.
+
+    Shared by a specialist's move and by the citizen's answer, so both go
+    through the same lifecycle rules (``app.reports.defects.check_transition``)
+    and land in the same history with who made them.
+    """
+    row = connection.execute(
+        "SELECT defect_id, status FROM defects WHERE defect_id = ?", (defect_id,)
+    ).fetchone()
+    if row is None:
+        raise DefectNotFoundError(defect_id)
+    defect_rules.check_transition(
+        row["status"], to_status, note=note, evidence_path=evidence_path
+    )
+    moment = _now()
+    cleaned_note = note.strip() if isinstance(note, str) and note.strip() else None
+    connection.execute(
+        "UPDATE defects SET status = ?, evidence_path = COALESCE(?, evidence_path), "
+        "updated_at = ? WHERE defect_id = ?",
+        (to_status, evidence_path, moment, defect_id),
+    )
+    connection.execute(
+        "INSERT INTO defect_events (event_id, defect_id, from_status, to_status, note, "
+        "evidence_path, actor, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            str(uuid.uuid4()), defect_id, row["status"], to_status,
+            cleaned_note, evidence_path, actor, moment,
+        ),
+    )
+
+
 def apply_defect_transition(
     defect_id: str,
     to_status: str,
@@ -694,30 +753,88 @@ def apply_defect_transition(
     """
     init_db(db_path)
     with closing(_connect(db_path)) as connection, connection:
+        _move(
+            connection,
+            defect_id,
+            to_status,
+            note=note,
+            evidence_path=evidence_path,
+            actor=actor,
+        )
+    return get_defect(defect_id, db_path=db_path)
+
+
+# --- the citizen's answer -------------------------------------------------
+def get_repair_checks(
+    defect_id: str | None = None, *, db_path: str | os.PathLike[str] | None = None
+) -> list[dict[str, Any]]:
+    """Every repair check, oldest first; only one defect's when an ID is given."""
+    init_db(db_path)
+    query = (
+        "SELECT check_id, defect_id, report_no, answer, at FROM repair_checks"
+    )
+    params: tuple[Any, ...] = ()
+    if defect_id is not None:
+        query += " WHERE defect_id = ?"
+        params = (defect_id,)
+    query += " ORDER BY at, check_id"
+    with closing(_connect(db_path)) as connection:
+        rows = connection.execute(query, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+def add_repair_check(
+    defect_id: str,
+    report_no: int,
+    answer: str,
+    *,
+    db_path: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """Record the citizen's answer and move the defect accordingly, in one go.
+
+    The rules are ``app.reports.repair_check``: the defect must be marked fixed,
+    the number must not have answered this defect already, and the answer must
+    be one of the two. A refused answer raises ``CheckError`` and writes
+    nothing. ``confirmed`` closes the defect and ``disputed`` reopens it, both
+    through the same lifecycle rules as a specialist's move and both logged as
+    the citizen's.
+
+    Returns ``{"check": <the row>, "defect": <the updated defect>}``.
+    """
+    init_db(db_path)
+    target = repair_rules.status_after(answer)
+    with closing(_connect(db_path)) as connection, connection:
         row = connection.execute(
             "SELECT defect_id, status FROM defects WHERE defect_id = ?", (defect_id,)
         ).fetchone()
         if row is None:
             raise DefectNotFoundError(defect_id)
-        defect_rules.check_transition(
-            row["status"], to_status, note=note, evidence_path=evidence_path
+        already = connection.execute(
+            "SELECT check_id, defect_id, report_no, answer, at FROM repair_checks "
+            "WHERE defect_id = ? ORDER BY at, check_id",
+            (defect_id,),
+        ).fetchall()
+        repair_rules.check_answer(
+            dict(row), report_no, [dict(item) for item in already], answer
         )
         moment = _now()
-        cleaned_note = note.strip() if isinstance(note, str) and note.strip() else None
+        check = {
+            "check_id": str(uuid.uuid4()),
+            "defect_id": defect_id,
+            "report_no": int(report_no),
+            "answer": answer,
+            "at": moment,
+        }
         connection.execute(
-            "UPDATE defects SET status = ?, evidence_path = COALESCE(?, evidence_path), "
-            "updated_at = ? WHERE defect_id = ?",
-            (to_status, evidence_path, moment, defect_id),
-        )
-        connection.execute(
-            "INSERT INTO defect_events (event_id, defect_id, from_status, to_status, note, "
-            "evidence_path, actor, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO repair_checks (check_id, defect_id, report_no, answer, at) "
+            "VALUES (?, ?, ?, ?, ?)",
             (
-                str(uuid.uuid4()), defect_id, row["status"], to_status,
-                cleaned_note, evidence_path, actor, moment,
+                check["check_id"], check["defect_id"], check["report_no"],
+                check["answer"], check["at"],
             ),
         )
-    return get_defect(defect_id, db_path=db_path)
+        _move(connection, defect_id, target, actor="citizen")
+    return {"check": check, "defect": get_defect(defect_id, db_path=db_path)}
 
 
 def _now() -> str:

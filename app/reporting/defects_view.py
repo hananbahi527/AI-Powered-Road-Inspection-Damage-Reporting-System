@@ -23,8 +23,9 @@ import streamlit as st
 
 import database
 from app.i18n import t
-from app.reporting import osm_exposure
+from app.reporting import logic, osm_exposure
 from app.reports import defects as defect_rules
+from app.reports import repair_check
 
 REPAIR_DIR = Path("data") / "reports" / "repair"
 FLASH_KEY = "defects_flash"
@@ -52,6 +53,32 @@ def _road_label(road_class: str | None, lang: str) -> str:
     if key in defect_rules.ROAD_FACTORS:
         return t(f"defects.road.{key}", lang)
     return t("defects.road.unknown", lang)
+
+
+def _check_word(answer: str | None, lang: str) -> str:
+    """The citizen's answer as a word: confirmed, still broken, or not checked."""
+    if answer == repair_check.CONFIRMED:
+        return t("defects.check.confirmed", lang)
+    if answer == repair_check.DISPUTED:
+        return t("defects.check.disputed", lang)
+    return t("defects.check.none", lang)
+
+
+def _check_line(check: Mapping[str, Any] | None, lang: str) -> str:
+    """One line under a defect: who checked the repair, when, and what they said.
+
+    No answer is not a pass: the line says "not checked yet" and that nobody is
+    chased, so an unconfirmed repair never reads as a confirmed one.
+    """
+    if not isinstance(check, Mapping):
+        return f"{t('defects.check.none', lang)} · {t('defects.check.hint', lang)}"
+    return t(
+        "defects.check.line",
+        lang,
+        answer=_check_word(check.get("answer"), lang),
+        number=logic.ltr(logic.report_label(check.get("report_no"))),
+        at=logic.format_local_time(check.get("at")),
+    )
 
 
 def _people_cell(count: int | None, lang: str) -> str:
@@ -298,6 +325,14 @@ def _undo(defect: Mapping[str, Any], lang: str, suffix: str = "") -> None:
         st.rerun()
 
 
+def _latest_check(defect_id: str) -> dict[str, Any] | None:
+    """The newest citizen answer on one defect, or None when nobody checked."""
+    try:
+        return repair_check.latest(database.get_repair_checks(defect_id))
+    except Exception:  # a broken database must not take the page down
+        return None
+
+
 def render_defect_panel(
     defect: Mapping[str, Any], lang: str, *, key_suffix: str = ""
 ) -> None:
@@ -307,6 +342,7 @@ def render_defect_panel(
         defect, exposure=exposure_for([defect]).get(str(defect.get("defect_id")))
     )
     st.caption(_priority_line(priority, lang))
+    st.caption(_check_line(_latest_check(defect["defect_id"]), lang))
     evidence = defect.get("evidence_path")
     if evidence and Path(str(evidence)).exists():
         st.image(str(evidence), width=260)
@@ -329,6 +365,13 @@ def render_defects(lang: str) -> None:
     ranked = defect_rules.rank_defects(
         rows, exposure_by_id=exposure_for(rows)
     )
+    # One read for the whole card: the citizen's answers, newest per defect.
+    checks: dict[str, dict[str, Any]] = {}
+    try:
+        for check in database.get_repair_checks():
+            checks[str(check.get("defect_id"))] = check
+    except Exception:  # a broken database must not take the page down
+        checks = {}
     st.caption(t("defects.note", lang))
     _exposure_note(ranked, lang)
 
@@ -338,6 +381,9 @@ def render_defects(lang: str) -> None:
             t("defects.col.type", lang): _family_label(item.get("damage_family"), lang),
             t("defects.col.reports", lang): item["priority"]["report_count"],
             t("defects.col.status", lang): _status_label(item["status"], lang),
+            t("defects.col.citizen_check", lang): _check_word(
+                (checks.get(str(item.get("defect_id"))) or {}).get("answer"), lang
+            ),
             t("defects.col.road", lang): _road_label(
                 item["priority"].get("road_class"), lang
             ),
