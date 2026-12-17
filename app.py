@@ -39,7 +39,6 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
-import tempfile
 from html import escape
 from pathlib import Path
 
@@ -58,6 +57,12 @@ from app.reporting import logic
 from app.reporting.clusters_view import render_clusters
 from app.reporting.defects_view import render_defects
 from app.reporting.photos import prepare_photo
+from app.reporting.uploads import (
+    MAX_UPLOAD_MB,
+    discard as _discard_upload_dir,
+    new_temp_dir as _new_upload_dir,
+    too_large as _upload_too_large,
+)
 from app.reporting.report_view import (
     OPEN_KEY,
     friendly_name,
@@ -526,6 +531,11 @@ def _detection_error_message(exc: DetectionError, lang: str) -> str:
     return t("error.detection", lang, problem=str(exc)[:200])
 
 
+def _clean_upload_dir() -> None:
+    """Remove the temp folder the current upload was written into."""
+    _discard_upload_dir(st.session_state.pop("upload_dir", None))
+
+
 def run_detection(uploaded, lang: str) -> dict | None:
     """Detect once per uploaded image and keep the result across reruns."""
     data = uploaded.getvalue()
@@ -537,7 +547,10 @@ def run_detection(uploaded, lang: str) -> dict | None:
     suffix = Path(uploaded.name).suffix.lower()
     if suffix not in {".jpg", ".jpeg", ".png"}:
         suffix = ".jpg"
-    upload_dir = Path(tempfile.mkdtemp(prefix="matab-upload-"))
+    # A new photo replaces the last one, so its temp folder goes with it.
+    _clean_upload_dir()
+    upload_dir = _new_upload_dir()
+    st.session_state["upload_dir"] = str(upload_dir)
     source = upload_dir / f"upload_{digest[:10]}{suffix}"
     source.write_bytes(data)
 
@@ -546,6 +559,7 @@ def run_detection(uploaded, lang: str) -> dict | None:
             weights = model_weights()
         except Exception as exc:
             st.error(t("error.model_download", lang, problem=str(exc)[:160]))
+            _clean_upload_dir()
             return None
         try:
             result = detect_road_damage(
@@ -557,6 +571,7 @@ def run_detection(uploaded, lang: str) -> dict | None:
             if detail:
                 # The short reason, so whoever runs the demo can act on it.
                 st.caption(detail[:400])
+            _clean_upload_dir()
             return None
 
     cached = {
@@ -615,7 +630,15 @@ def save_report(
         "image_width": payload.get("image_width"),
         "image_height": payload.get("image_height"),
     }
-    return database.create_report(report_data, image_bytes=image_bytes, image_mime=image_mime)
+    report = database.create_report(
+        report_data, image_bytes=image_bytes, image_mime=image_mime
+    )
+    if stored != Path(source_path):
+        # The bytes are in the database now, so the temp copy has done its job.
+        # (A failed save keeps it: the citizen can press send again, and the
+        # photo they are looking at is still there.)
+        _clean_upload_dir()
+    return report
 
 
 def specialists_notice(
@@ -756,6 +779,11 @@ def page_report(lang: str) -> None:
         )
         if uploaded is None:
             _html(empty_state(t("upload.empty_title", lang), t("upload.empty_body", lang), lang))
+
+    if uploaded is not None and _upload_too_large(uploaded):
+        # Refused here, before the photo is written out or the detector sees it.
+        st.error(t("upload.too_large", lang, limit=MAX_UPLOAD_MB))
+        return
 
     detection = run_detection(uploaded, lang) if uploaded is not None else None
     if detection is None:

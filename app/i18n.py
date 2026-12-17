@@ -77,6 +77,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "Pick a photo of the damage, then mark the spot on the map. One photo per report.",
         "ar": "اختار صورة للضرر، وبعدها حدّد المكان على الخريطة. صورة واحدة لكل بلاغ.",
     },
+    "upload.too_large": {
+        "en": "That photo is bigger than {limit} MB, so it was not sent. Please pick a smaller one (most phone cameras can save a smaller copy).",
+        "ar": "الصورة أكبر من {limit} ميجا، فمش هتتبعت. اختار صورة أصغر (أغلب كاميرات الموبايل بتقدر تحفظ نسخة أصغر).",
+    },
     "report.empty_hint": {
         "en": "Upload a road photo and we will tell you what we find.",
         "ar": "ارفع صورة للطريق، وهنقولك لقينا فيها إيه.",

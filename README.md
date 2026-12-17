@@ -54,8 +54,7 @@
 Known and deliberately left for after the demo:
 
 - **Specialists access code.** `app.py` still falls back to a hardcoded code when `MATAB_SPECIALISTS_CODE` is not set. It should fail closed with a configuration error instead.
-- **Upload size limit.** There is no byte-size limit on uploads. The uploader caps at 200 MB per file, and the detector rejects images above 40 megapixels.
-- **Temporary files.** The upload directory is created with `tempfile.mkdtemp()` and is not removed afterwards.
+- **Abandoned uploads.** A photo uploaded and then never sent stays in its temp folder until the browser session ends; a new upload removes it, and a saved or failed one is removed straight away.
 - **Duplicate record.** A report stores whether a possible duplicate exists, not which report matched it.
 - **Database tests.** There is no dedicated `tests/test_database.py`; the app-flow tests exercise the storage path indirectly.
 - **PR #13.** The separate map and duplicate modules from PR #13 are not integrated. This branch ships its own map and duplicate rule in `app/reporting/logic.py`.
@@ -328,6 +327,7 @@ Optional settings, all off by default:
 
 - `MATAB_DB_PATH` moves the SQLite file.
 - `MATAB_SPECIALISTS_CODE` sets the access code on the Specialists page. Without it the app falls back to a demo code written in `app.py`.
+- The upload limit is 20 MB per photo, checked before the photo is processed (see `app/reporting/uploads.py`).
 - `MATAB_CHANNEL_EMAIL`, `MATAB_CHANNEL_TELEGRAM` and the matching keys switch on real mail or bot delivery. `secrets.toml.example` lists every key: copy it to `.streamlit/secrets.toml`, or paste the same content into the app's Secrets box on Streamlit Community Cloud. With nothing set, the dashboard is the only destination and the message stays prepared.
 
 ### 5. Run the tests
