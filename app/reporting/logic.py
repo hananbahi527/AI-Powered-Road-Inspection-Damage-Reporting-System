@@ -38,6 +38,8 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 import folium
 
 from app.i18n import DEFAULT_LANGUAGE, is_rtl, t
+from app.reporting.photos import thumbnail_data_uri
+from app.reporting.places import label as place_label
 
 # --- Duplicate rule (issue #4) -------------------------------------------
 # Two reports are a possible duplicate when their coordinates are at most
@@ -204,6 +206,37 @@ def haversine_distance_meters(
 
 
 # --- Report normalization ------------------------------------------------
+def report_label(report: Any) -> str:
+    """The short number a person reads: MTB-0007.
+
+    The UUID stays the identity everywhere in storage; this is only what the
+    screen shows, and it never changes once the report exists. A row saved
+    before the numbers existed falls back to a short piece of its ID.
+    """
+    number = report.get("report_no") if isinstance(report, Mapping) else report
+    try:
+        value = int(number)
+    except (TypeError, ValueError):
+        if isinstance(report, Mapping):
+            return str(report.get("report_id") or "")[:8]
+        return ""
+    return f"MTB-{value:04d}"
+
+
+def report_ids(reports: Iterable[Mapping[str, Any]] | None) -> list[str]:
+    """The report_id behind each row ``report_rows`` produces, in the same order.
+
+    The table shows the short number a person reads (MTB-0007); opening a
+    report needs the id storage uses. Keeping the two lists the same length is
+    what lets a picked row open the report it names.
+    """
+    return [
+        str(record.get("report_id") or record.get("id") or "")
+        for record in reports or []
+        if isinstance(record, Mapping)
+    ]
+
+
 def parse_detections(value: Any) -> list[dict[str, Any]]:
     """Accept JSON text (as stored) or an already-parsed list."""
     if isinstance(value, (list, tuple)):
@@ -245,6 +278,19 @@ def normalize_report(record: Mapping[str, Any]) -> dict[str, Any]:
         "timestamp": timestamp,
         "is_duplicate": bool(is_duplicate),
         "comment": record.get("comment"),
+        "defect_id": record.get("defect_id"),
+        "image_width": record.get("image_width"),
+        "image_height": record.get("image_height"),
+        "report_no": record.get("report_no"),
+        # What the report is worth a second look for (app/reports/credibility.py):
+        # the photo's fingerprint, the hashed device it came from, and the read
+        # itself. Absent on rows saved before the check existed.
+        "photo_hash": record.get("photo_hash"),
+        "device_key": record.get("device_key"),
+        "credibility": record.get("credibility"),
+        # The street and area the report is at, in both languages
+        # (app/reporting/places.py). Absent until somebody names the point.
+        "place": record.get("place"),
     }
 
 
@@ -323,6 +369,8 @@ def find_possible_duplicates(
         matches.append(
             {
                 "report_id": candidate["report_id"],
+                "report_no": candidate.get("report_no"),
+                "label": report_label(candidate),
                 "distance_meters": round(distance, 1),
                 "shared_families": shared,
                 "shared_labels": sorted(set(new_labels) & set(candidate_labels)),
@@ -474,6 +522,7 @@ def _popup_html(
     latitude: float,
     longitude: float,
     lang: str = DEFAULT_LANGUAGE,
+    image_bytes: bytes | None = None,
 ) -> str:
     from html import escape
 
@@ -482,7 +531,11 @@ def _popup_html(
         escape(", ".join(labels)) if labels else escape(t("common.unknown_damage", lang))
     )
     confidence = _confidence_text(report["detections"])
-    thumbnail = _thumbnail_data_uri(report.get("image_path"))
+    thumbnail = (
+        thumbnail_data_uri(image_bytes)
+        if image_bytes
+        else _thumbnail_data_uri(report.get("image_path"))
+    )
     maps_url = f"https://www.google.com/maps?q={latitude:.6f},{longitude:.6f}"
     image_html = (
         f'<img src="{thumbnail}" alt="report photo" '
@@ -505,7 +558,7 @@ def _popup_html(
     return f"""
     <div dir="{direction}" style="font-family: system-ui, sans-serif; min-width: 200px; line-height: 1.6;">
         {image_html}
-        <b>{escape(t("map.popup.report", lang))}:</b> {escape(str(report.get("report_id")))}<br>
+        <b>{escape(t("map.popup.report", lang))}:</b> {escape(report_label(report))}<br>
         <b>{escape(t("map.popup.type", lang))}:</b> {damage_text}<br>
         <b>{escape(t("map.popup.confidence", lang))}:</b> {escape(confidence) if confidence else "—"}<br>
         <b>{escape(t("map.popup.date", lang))}:</b> {escape(format_local_time(report.get("timestamp")))}<br>
@@ -520,8 +573,13 @@ def build_damage_map(
     lang: str = DEFAULT_LANGUAGE,
     center: tuple[float, float] = DEFAULT_MAP_CENTER,
     zoom: int = DEFAULT_MAP_ZOOM,
+    images: Mapping[str, bytes] | None = None,
 ) -> folium.Map:
-    """Build a Folium map with one marker per report that has valid coordinates."""
+    """Build a Folium map with one marker per report that has valid coordinates.
+
+    ``images`` maps report ID to the stored photo bytes, for the popup
+    thumbnail; when it is missing, the photo is read from ``image_path``.
+    """
     points: list[tuple[dict[str, Any], float, float]] = []
     for record in reports or []:
         if not isinstance(record, Mapping):
@@ -568,9 +626,16 @@ def build_damage_map(
         folium.Marker(
             location=[latitude, longitude],
             popup=folium.Popup(
-                _popup_html(report, latitude, longitude, lang), max_width=300
+                _popup_html(
+                    report,
+                    latitude,
+                    longitude,
+                    lang,
+                    (images or {}).get(str(report.get("report_id"))),
+                ),
+                max_width=300,
             ),
-            tooltip=t("map.tooltip", lang, id=report.get("report_id")),
+            tooltip=t("map.tooltip", lang, id=report_label(report)),
             icon=folium.Icon(color=colour, icon="info-sign"),
         ).add_to(damage_map)
 
@@ -582,10 +647,12 @@ def build_damage_map(
 
 
 def map_html(
-    reports: Iterable[Mapping[str, Any]] | None, lang: str = DEFAULT_LANGUAGE
+    reports: Iterable[Mapping[str, Any]] | None,
+    lang: str = DEFAULT_LANGUAGE,
+    images: Mapping[str, bytes] | None = None,
 ) -> str:
     """Rendered HTML for st.iframe (no extra Streamlit plugin needed)."""
-    return build_damage_map(reports, lang).get_root().render()
+    return build_damage_map(reports, lang, images=images).get_root().render()
 
 
 # --- Time and table rows -------------------------------------------------
@@ -621,12 +688,19 @@ def report_rows(
     reports: Iterable[Mapping[str, Any]] | None,
     lang: str = DEFAULT_LANGUAGE,
     label: Callable[[str], str] | None = None,
+    places: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Rows for the saved-reports table, newest first.
 
     ``label`` turns a raw model class name (``D40-Pothole``) into the plain name
     the rest of the app shows. Storage keeps the raw name either way.
+
+    ``places`` maps a report ID to the street and area it is at, so the location
+    column reads "El Gomhoria St, Downtown · 30.04440, 31.23570" instead of two
+    numbers nobody can act on. A report missing from it shows the coordinates
+    alone, which is what the column held before.
     """
+    named = places or {}
     rows = []
     for record in reports or []:
         if not isinstance(record, Mapping):
@@ -635,14 +709,14 @@ def report_rows(
         labels = damage_labels(report["detections"])
         if label is not None:
             labels = sorted({label(name) for name in labels})
-        location = (
-            f"{float(report['latitude']):.5f}, {float(report['longitude']):.5f}"
-            if has_valid_coordinates(report)
-            else "—"
-        )
+        if has_valid_coordinates(report):
+            place = named.get(str(report.get("report_id"))) or report.get("place")
+            location = place_label(place, lang, report["latitude"], report["longitude"])
+        else:
+            location = "—"
         rows.append(
             {
-                t("spec.table.id", lang): report["report_id"],
+                t("spec.table.id", lang): report_label(report),
                 t("spec.table.date", lang): format_local_time(report["timestamp"]),
                 t("spec.table.type", lang): ", ".join(labels) if labels else "—",
                 t("spec.table.location", lang): location,

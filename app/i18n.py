@@ -15,6 +15,10 @@ import re
 from typing import Any
 
 LANGUAGES: dict[str, str] = {"en": "English", "ar": "العربية"}
+# The two labels of the EN / عربي switch. Each language names itself, so these
+# words are the same whichever language the page is in, which is why they are
+# not part of STRINGS (whose Arabic must differ from its English).
+SWITCH_LABELS: dict[str, str] = {"en": "EN", "ar": "عربي"}
 DEFAULT_LANGUAGE = "en"
 RTL_LANGUAGES = {"ar"}
 
@@ -30,7 +34,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "صوّر الضرر اللي في الطريق، وإحنا نحدده ونحفظ مكانه في بلاغ.",
     },
     "sidebar.language": {"en": "Language", "ar": "اللغة"},
-    "sidebar.note": {
+    "footer.note": {
         "en": "Detection: YOLOv8s trained on RDD2022. The location is picked on the map.",
         "ar": "الكشف بموديل YOLOv8s مدرّب على RDD2022. المكان بيتحدد على الخريطة.",
     },
@@ -74,8 +78,12 @@ STRINGS: dict[str, dict[str, str]] = {
     "upload.hint": {"en": "JPG or PNG, one photo per report", "ar": "JPG أو PNG، صورة واحدة لكل بلاغ"},
     "upload.empty_title": {"en": "Nothing uploaded yet", "ar": "لسه مرفعتش صورة"},
     "upload.empty_body": {
-        "en": "Pick a photo above and the detector runs on it straight away: you get the damage marked on your photo and a table of what was found.",
-        "ar": "اختار صورة من فوق، والكشف بيشتغل عليها على طول: هتشوف الضرر متعلّم على صورتك، وجدول فيه كل اللي لقيناه.",
+        "en": "Pick a photo of the damage, then mark the spot on the map. One photo per report.",
+        "ar": "اختار صورة للضرر، وبعدها حدّد المكان على الخريطة. صورة واحدة لكل بلاغ.",
+    },
+    "upload.too_large": {
+        "en": "That photo is bigger than {limit} MB, so it was not sent. Please pick a smaller one (most phone cameras can save a smaller copy).",
+        "ar": "الصورة أكبر من {limit} ميجا، فمش هتتبعت. اختار صورة أصغر (أغلب كاميرات الموبايل بتقدر تحفظ نسخة أصغر).",
     },
     "report.empty_hint": {
         "en": "Upload a road photo and we will tell you what we find.",
@@ -168,7 +176,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "ar": "اسحب الخريطة وكبّرها الأول لو الشارع مش سهل تلاقيه.",
     },
     "report.submit": {"en": "Report", "ar": "بلّغ"},
-    "report.saved": {"en": "Report saved. ID: {id}", "ar": "البلاغ اتحفظ. رقمه: {id}"},
+    "report.saved": {"en": "Report saved.", "ar": "البلاغ اتحفظ."},
+    "report.number_label": {"en": "Report number", "ar": "رقم البلاغ"},
+    "report.keep_number": {
+        "en": "Keep this number. It is how you and the specialists find the report.",
+        "ar": "احتفظ بالرقم ده. بيه انت والمختصين تلاقوا البلاغ.",
+    },
     "report.saved_at": {
         "en": "Recorded at {time} Cairo time",
         "ar": "وقت التسجيل: {time} بتوقيت القاهرة",
@@ -192,10 +205,6 @@ STRINGS: dict[str, dict[str, str]] = {
     "report.no_duplicate": {
         "en": "No nearby report has the same damage type. Saved as a new report.",
         "ar": "مفيش بلاغ قريب بنفس نوع الضرر. البلاغ اتحفظ كبلاغ جديد.",
-    },
-    "report.on_map": {
-        "en": "This report is now on the Specialists page in the sidebar.",
-        "ar": "البلاغ ظاهر دلوقتي على لوحة المختصين في القائمة الجانبية.",
     },
     "report.new": {"en": "New report", "ar": "بلاغ جديد"},
     # --- specialists page -----------------------------------------------
@@ -250,8 +259,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "spec.empty_cta": {"en": "Open the report page", "ar": "افتح صفحة البلاغ"},
     "spec.map_title": {"en": "Report map", "ar": "خريطة البلاغات"},
     "spec.demo_note": {
-        "en": "Demo data: these reports sit in a temporary store and are cleared when the app restarts.",
-        "ar": "بيانات تجريبية: البلاغات دي متخزنة مؤقتًا وبتتمسح لما التطبيق يعيد التشغيل.",
+        "en": "Demo data: these reports are kept in a file inside the app, so they are cleared when it restarts.",
+        "ar": "بيانات تجريبية: البلاغات دي متخزنة في ملف جوه التطبيق، فبتتمسح لما يعيد التشغيل.",
     },
     "spec.storage_note": {
         "en": "SQLite storage is local: reports survive closing and reopening the app on your machine. On the hosted demo, a server restart starts from an empty disk.",
@@ -264,6 +273,203 @@ STRINGS: dict[str, dict[str, str]] = {
     "spec.table.location": {"en": "Location", "ar": "الموقع"},
     "spec.table.duplicate": {"en": "Duplicate", "ar": "تكرار"},
     "spec.table.comment": {"en": "Citizen note", "ar": "ملاحظة المواطن"},
+    # --- defects (grouping, lifecycle, priority) ------------------------
+    "defects.title": {"en": "Defects to fix", "ar": "عيوب محتاجة إصلاح"},
+    "defects.note": {
+        "en": (
+            "A defect is one physical problem: ten photos of the same pothole are ten reports "
+            "and one defect. Reports are grouped by damage type and a 25 m radius, then ranked "
+            "by what the defect costs: the damage type, how many people reported it, how long it "
+            "has been open, its status, the class of the road it is on and how many schools, "
+            "hospitals or clinics are within 300 m of it. The last two come from OpenStreetMap, "
+            "because there is no traffic feed. The ranking is a documented MVP rule, not a "
+            "measured model."
+        ),
+        "ar": (
+            "العيب هو المشكلة نفسها على الأرض: عشر صور لنفس الحفرة = عشرة بلاغات وعيب واحد. "
+            "البلاغات بتتجمع بنفس نوع الضرر وفي نطاق ٢٥ متر، وبعدين بتترتب حسب اللي العيب "
+            "بيكلّفه: نوع الضرر، وعدد اللي بلّغوا، ومدة ما هو مفتوح، وحالته، ونوع الطريق اللي "
+            "هو عليه، وعدد المدارس والمستشفيات والعيادات اللي في نطاق ٣٠٠ متر. الاتنين "
+            "الأخيرين من OpenStreetMap، لأن مفيش بيانات مرور. الترتيب ده قاعدة موثقة للنسخة "
+            "الأولى، مش موديل متقاس."
+        ),
+    },
+    "defects.empty": {
+        "en": "No defect yet. A report whose photo shows a known damage type becomes a defect.",
+        "ar": "لسه مفيش عيوب. أي بلاغ صورته فيها نوع ضرر معروف بيتحول لعيب.",
+    },
+    "defects.col.rank": {"en": "Rank", "ar": "الترتيب"},
+    "defects.col.type": {"en": "Damage", "ar": "نوع الضرر"},
+    "defects.col.reports": {"en": "Reports", "ar": "بلاغات"},
+    "defects.col.status": {"en": "Status", "ar": "الحالة"},
+    "defects.col.priority": {"en": "Priority", "ar": "الأولوية"},
+    "defects.col.age": {"en": "Open for", "ar": "مفتوح من"},
+    "defects.col.road": {"en": "Road class", "ar": "نوع الطريق"},
+    "defects.col.people": {"en": "Sensitive sites nearby", "ar": "أماكن حساسة قريبة"},
+    "defects.col.citizen_check": {"en": "Citizen check", "ar": "تأكيد المواطن"},
+    "defects.family.D00": {"en": "Longitudinal crack", "ar": "شرخ طولي"},
+    "defects.family.D10": {"en": "Transverse crack", "ar": "شرخ عرضي"},
+    "defects.family.D20": {"en": "Alligator crack", "ar": "شرخ تمساحي"},
+    "defects.family.D40": {"en": "Pothole", "ar": "حفرة"},
+    "defects.family.unknown": {"en": "Unknown damage", "ar": "ضرر غير معروف"},
+    "defects.status.new": {"en": "New", "ar": "جديد"},
+    "defects.status.verified": {"en": "Verified", "ar": "اتأكد"},
+    "defects.status.assigned": {"en": "Assigned to maintenance", "ar": "اتسند للصيانة"},
+    "defects.status.fixed": {"en": "Fixed", "ar": "اتصلح"},
+    "defects.status.confirmed": {"en": "Fix confirmed", "ar": "اتأكد الإصلاح"},
+    "defects.status.rejected": {"en": "Rejected", "ar": "مرفوض"},
+    "defects.check.confirmed": {"en": "Confirmed fixed", "ar": "أكد إنه اتصلح"},
+    "defects.check.disputed": {"en": "Still broken", "ar": "لسه بايظ"},
+    "defects.check.none": {"en": "Not checked yet", "ar": "لسه ماتأكدش"},
+    "defects.check.line": {
+        "en": "Citizen check: {answer} · report {number} · {at}",
+        "ar": "تأكيد المواطن: {answer} · البلاغ {number} · {at}",
+    },
+    "defects.check.hint": {
+        "en": "The person who reported it is asked on the tracking page once a "
+        "repair is marked fixed. No answer means unconfirmed, not fixed.",
+        "ar": "اللي بلّغ بيسأله في صفحة تتبع البلاغ بعد ما الإصلاح يتسجل. "
+        "مفيش رد معناه مش متأكد، مش إنه اتصلح.",
+    },
+    "defects.col.credibility": {"en": "Credibility", "ar": "مصداقية البلاغ"},
+    "defects.cred.clear": {"en": "Clear", "ar": "سليم"},
+    "defects.cred.check": {"en": "Worth a look", "ar": "محتاج نظرة"},
+    "defects.cred.high": {"en": "Check first", "ar": "راجعه الأول"},
+    "defects.cred.none": {"en": "Not scored", "ar": "لسه ماتقيّمش"},
+    "defects.cred.none_hint": {
+        "en": "Saved before this check existed, so nothing was looked at.",
+        "ar": "اتحفظ قبل ما الفحص ده يبقى موجود، فمفيش حاجة اتفحصت.",
+    },
+    "defects.cred.line": {
+        "en": "Credibility: {level} · report {number} · {reasons}",
+        "ar": "مصداقية البلاغ: {level} · البلاغ {number} · {reasons}",
+    },
+    "defects.cred.clean_reasons": {
+        "en": "nothing unusual in the photo, the sender, the place or the note",
+        "ar": "مفيش حاجة غريبة في الصورة ولا في اللي بعت ولا في المكان ولا في التعليق",
+    },
+    "defects.cred.hint": {
+        "en": "A flag is a question, not a verdict: the citizen still gets a "
+        "report number, the report stays on the board, and a specialist decides.",
+        "ar": "الإشارة دي سؤال مش حكم: المواطن بياخد رقم بلاغ في كل الأحوال، "
+        "والبلاغ بيفضل على اللوحة، والقرار للمختص.",
+    },
+    "defects.cred.unchecked_road": {
+        "en": "the road at the spot was not checked (OpenStreetMap did not answer)",
+        "ar": "الطريق اللي في المكان ماتفحصش (OpenStreetMap ما ردّش)",
+    },
+    "cred.signal.photo_reuse": {
+        "en": "the same photo was already sent as report {number} for a place {km} km away",
+        "ar": "نفس الصورة اتبعتت قبل كده في البلاغ {number} لمكان بعيد {km} كم",
+    },
+    "cred.signal.burst": {
+        "en": "{count} reports from one device within {minutes} minutes",
+        "ar": "{count} بلاغات من نفس الجهاز في {minutes} دقيقة",
+    },
+    "cred.signal.off_road": {
+        "en": "OpenStreetMap shows no road at the marked spot",
+        "ar": "OpenStreetMap مبيوريش طريق في المكان اللي اتحدد",
+    },
+    "cred.signal.far_away": {
+        "en": "the marked spot is outside Egypt, the area this app covers",
+        "ar": "المكان اللي اتحدد برّه مصر، وهي المنطقة الوحيدة اللي التطبيق بيغطيها",
+    },
+    "cred.signal.note": {
+        "en": "the note says {said}, the photo shows {found}",
+        "ar": "التعليق بيقول {said} والصورة بتوضح {found}",
+    },
+    "cred.signal.note_clean": {
+        "en": "the note says the road is fine, the photo shows {found}",
+        "ar": "التعليق بيقول إن الطريق سليم والصورة بتوضح {found}",
+    },
+    "cred.said.crack": {"en": "a crack", "ar": "شرخ"},
+    "cred.said.none": {"en": "no damage", "ar": "مفيش ضرر"},
+    "defects.age_days": {"en": "{n} days", "ar": "{n} يوم"},
+    "defects.road.motorway": {"en": "Motorway", "ar": "طريق سريع"},
+    "defects.road.trunk": {"en": "Trunk road", "ar": "طريق رئيسي سريع"},
+    "defects.road.primary": {"en": "Primary road", "ar": "شارع رئيسي"},
+    "defects.road.secondary": {"en": "Secondary road", "ar": "شارع ثانوي"},
+    "defects.road.tertiary": {"en": "Tertiary road", "ar": "شارع فرعي"},
+    "defects.road.unclassified": {"en": "Unclassified road", "ar": "طريق غير مصنّف"},
+    "defects.road.residential": {"en": "Residential street", "ar": "شارع سكني"},
+    "defects.road.living_street": {"en": "Living street", "ar": "شارع سكني هادي"},
+    "defects.road.service": {"en": "Service road", "ar": "طريق خدمة"},
+    "defects.road.unknown": {"en": "Not identified", "ar": "مش متحدد"},
+    "defects.people.nearby": {"en": "{n} within 300 m", "ar": "{n} في نطاق ٣٠٠ متر"},
+    "defects.people.unknown": {"en": "Not counted", "ar": "مش متحسب"},
+    "defects.exposure.source": {
+        "en": (
+            "Road class and the schools, hospitals and clinics nearby come from OpenStreetMap: "
+            "the road class at the point, and every such place within 300 m. The class stands in "
+            "for traffic, which nobody publishes for these roads. Each defect keeps its answer, "
+            "so the ranking does not change when the map service is down."
+        ),
+        "ar": (
+            "نوع الطريق والمدارس والمستشفيات والعيادات القريبة كلها من OpenStreetMap: نوع "
+            "الطريق عند النقطة، وكل مكان من دول في نطاق ٣٠٠ متر. نوع الطريق بديل عن كثافة "
+            "المرور، لأن مفيش حد بينشر الأرقام دي للطرق دي. كل عيب محتفظ بإجابته، فالترتيب "
+            "مش بيتغير لما خدمة الخرايط توقع."
+        ),
+    },
+    "defects.exposure.no_road": {
+        "en": (
+            "No road identified for {n} of these defects, so the road factor stays at the "
+            "neutral ×1.0 for them."
+        ),
+        "ar": (
+            "الطريق مش متحدد لـ{n} من العيوب دي، فمعامل الطريق عندهم فاضل محايد ×1.0."
+        ),
+    },
+    "defects.exposure.no_people": {
+        "en": (
+            "The schools, hospitals and clinics nearby could not be looked up for {n} of these "
+            "defects just now, so that factor stays at the neutral ×1.0 for them."
+        ),
+        "ar": (
+            "مقدرناش نشوف المدارس والمستشفيات والعيادات القريبة لـ{n} من العيوب دي دلوقتي، "
+            "فالمعامل ده فاضل محايد ×1.0 عندهم."
+        ),
+    },
+    "defects.priority.severity": {"en": "Damage type", "ar": "نوع الضرر"},
+    "defects.priority.reports": {"en": "Reports", "ar": "عدد البلاغات"},
+    "defects.priority.age": {"en": "Open for", "ar": "مدة الفتح"},
+    "defects.priority.status": {"en": "Status", "ar": "الحالة"},
+    "defects.priority.road": {"en": "Road class", "ar": "نوع الطريق"},
+    "defects.priority.people": {"en": "Nearby sensitive sites", "ar": "أماكن حساسة قريبة"},
+    "defects.priority.line": {
+        "en": "Priority {score} = {components}",
+        "ar": "الأولوية {score} = {components}",
+    },
+    "defects.action.next": {"en": "Move to", "ar": "غيّر الحالة لـ"},
+    "defects.action.note": {"en": "Note (optional)", "ar": "ملاحظة (اختياري)"},
+    "defects.action.evidence": {
+        "en": "After photo (needed to mark it fixed)",
+        "ar": "صورة بعد الإصلاح (مطلوبة عشان يتسجل إنه اتصلح)",
+    },
+    "defects.action.submit": {"en": "Save this move", "ar": "سجّل التغيير"},
+    "defects.action.done": {"en": "Saved: {status}", "ar": "اتسجل: {status}"},
+    "defects.action.no_moves": {
+        "en": "This defect is closed; no further moves.",
+        "ar": "العيب ده مقفول، مفيش تغييرات تانية.",
+    },
+    "defects.action.history": {"en": "History", "ar": "السجل"},
+    "defects.history.line": {
+        "en": "{at} · {source} → {target}",
+        "ar": "{at} · من {source} لـ {target}",
+    },
+    "defects.error.not_allowed": {
+        "en": "That move is not allowed from the current status.",
+        "ar": "التغيير ده مش مسموح من الحالة الحالية.",
+    },
+    "defects.error.evidence_required": {
+        "en": "Attach the after photo first.",
+        "ar": "ارفع صورة بعد الإصلاح الأول.",
+    },
+    "defects.error.same_status": {
+        "en": "It is already in that status.",
+        "ar": "هو أصلًا في الحالة دي.",
+    },
+    "defects.error.unknown_status": {"en": "Unknown status.", "ar": "حالة غير معروفة."},
     "spec.channels_expander": {
         "en": "Specialist notifications: what is on right now?",
         "ar": "إشعارات المختصين — إيه اللي شغّال دلوقتي؟",
@@ -495,6 +701,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "pos.short.top_right": {"en": "top right", "ar": "فوق يمين"},
     "pos.short.bottom_left": {"en": "bottom left", "ar": "تحت شمال"},
     "pos.short.bottom_right": {"en": "bottom right", "ar": "تحت يمين"},
+    "pos.short.unknown": {"en": "in the photo", "ar": "في الصورة"},
     # --- damage type names (families, for the board breakdown) ----------
     "type.D00": {"en": "Longitudinal cracks", "ar": "شروخ طولية"},
     "type.D10": {"en": "Transverse cracks", "ar": "شروخ عرضية"},
@@ -514,6 +721,452 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "map.popup.open_maps": {"en": "Open in Google Maps", "ar": "افتح في خرائط جوجل"},
     "map.tooltip": {"en": "Report {id}", "ar": "بلاغ {id}"},
+    # --- citizen page: no analysis, just the next step -------------------
+    "report.photo_ready": {
+        "en": "Photo added. Now mark the spot on the map.",
+        "ar": "الصورة اتضافت. دلوقتي حدّد المكان على الخريطة.",
+    },
+    "report.analysis_elsewhere": {
+        "en": "The specialists see the detector's analysis of this photo in their dashboard.",
+        "ar": "المختصين بيشوفوا تحليل الصورة دي في لوحتهم.",
+    },
+    # --- where reports are kept -----------------------------------------
+    "storage.title": {"en": "Where reports are kept", "ar": "البلاغات بتتحفظ فين"},
+    "storage.sqlite": {
+        "en": "A file inside the app. It is cleared whenever the app restarts or wakes up.",
+        "ar": "ملف جوه التطبيق. بيتمسح كل ما التطبيق يرجع يشتغل أو يصحى.",
+    },
+    "storage.postgres": {
+        "en": "A remote database ({host}), so reports survive restarts and quiet weeks.",
+        "ar": "قاعدة بيانات خارجية ({host})، فالبلاغات بتفضل موجودة بعد إعادة التشغيل وبعد أسابيع من غير استخدام.",
+    },
+    # --- specialists: one report, with its analysis ---------------------
+    "detail.back": {"en": "Back to all reports", "ar": "رجوع لكل البلاغات"},
+    "detail.title": {"en": "Report {id}", "ar": "بلاغ {id}"},
+    "detail.photo": {"en": "The photo", "ar": "الصورة"},
+    "detail.annotated": {
+        "en": "The boxes are what the detector found.",
+        "ar": "المربعات هي اللي الموديل لقاه.",
+    },
+    "detail.no_photo": {
+        "en": "The photo is no longer available.",
+        "ar": "الصورة مش متاحة دلوقتي.",
+    },
+    "detail.note": {"en": "Note from the citizen", "ar": "ملاحظة المواطن"},
+    "detail.no_note": {"en": "No note was left.", "ar": "مفيش ملاحظة."},
+    "detail.nearby": {"en": "Nearby reports", "ar": "بلاغات قريبة"},
+    "detail.nearby_none": {
+        "en": "No other report of the same damage type within 25 m.",
+        "ar": "مفيش بلاغ تاني بنفس نوع الضرر في حدود 25 متر.",
+    },
+    "detail.defect": {"en": "Defect this report belongs to", "ar": "العيب اللي البلاغ ده بيتبعه"},
+    "detail.no_defect": {
+        "en": "This report was not grouped into a defect: no known damage type was found in it.",
+        "ar": "البلاغ ده مش متجمّع في عيب: مفيش نوع ضرر معروف اتلقى فيه.",
+    },
+    "detail.area": {"en": "Area", "ar": "المنطقة"},
+    "detail.area_line": {
+        "en": "{n} reports within {radius} m of each other, {open} of them still open",
+        "ar": "{n} بلاغ في حدود {radius} متر من بعض، منهم {open} لسه مفتوح",
+    },
+    "detail.open_report": {"en": "Open a report", "ar": "افتح بلاغ"},
+    "detail.open": {"en": "Open", "ar": "افتح"},
+    "detail.pick": {
+        "en": "Pick a report to see its analysis, photo and history.",
+        "ar": "اختار بلاغ عشان تشوف تحليله وصورته وسجله.",
+    },
+    # --- specialists: areas (clusters) ----------------------------------
+    "area.label": {"en": "Area {n}", "ar": "منطقة {n}"},
+    "report.number": {"en": "Report {label}", "ar": "بلاغ {label}"},
+    "clusters.title": {"en": "Areas to work", "ar": "مناطق محتاجة شغل"},
+    "clusters.note": {
+        "en": "Reports within {radius} m of each other, chained into one area. One visit can close a whole cluster.",
+        "ar": "بلاغات في حدود {radius} متر من بعض، متجمّعة في منطقة واحدة. زيارة واحدة تقدر تقفل مجموعة كاملة.",
+    },
+    "clusters.empty": {
+        "en": "No area has more than one report yet.",
+        "ar": "لسه مفيش منطقة فيها أكتر من بلاغ.",
+    },
+    "clusters.col.area": {"en": "Area", "ar": "المنطقة"},
+    "clusters.col.reports": {"en": "Reports", "ar": "بلاغات"},
+    "clusters.col.types": {"en": "Damage types", "ar": "أنواع الضرر"},
+    "clusters.col.open": {"en": "Open defects", "ar": "عيوب مفتوحة"},
+    "clusters.col.last": {"en": "Last report", "ar": "آخر بلاغ"},
+    "clusters.label": {"en": "{n} reports · {radius} m", "ar": "{n} بلاغ · {radius} متر"},
+    "clusters.center": {"en": "Center", "ar": "المركز"},
+    "clusters.reports_here": {"en": "Reports here", "ar": "البلاغات اللي هنا"},
+    "clusters.defects_here": {"en": "Defects here", "ar": "العيوب اللي هنا"},
+    "clusters.no_defects": {
+        "en": "No defect was recorded for these reports.",
+        "ar": "مفيش عيب متسجل للبلاغات دي.",
+    },
+    "clusters.verify_all": {
+        "en": "Verify every new defect here",
+        "ar": "اتأكد من كل العيوب الجديدة هنا",
+    },
+    "clusters.assign_all": {
+        "en": "Assign every verified defect here",
+        "ar": "اسند كل العيوب اللي اتأكدت هنا",
+    },
+    "clusters.moved": {"en": "Moved {n} defects.", "ar": "اتغيّرت حالة {n} عيب."},
+    "clusters.none_moved": {"en": "Nothing to move here.", "ar": "مفيش حاجة تتغيّر هنا."},
+    # --- specialists: undo ----------------------------------------------
+    "defects.action.undo": {"en": "Undo this move", "ar": "ارجّع الحركة دي"},
+    "defects.action.undone": {"en": "Undone: back to {status}", "ar": "رجعناها: بقت {status}"},
+    "defects.action.last_move": {
+        "en": "Last move: {source} → {target} · {at}",
+        "ar": "آخر حركة: {source} → {target} · {at}",
+    },
+    "defects.action.no_history": {"en": "No move yet.", "ar": "لسه مفيش حركة."},
+    "defects.error.nothing_to_undo": {
+        "en": "There is no move to undo.",
+        "ar": "مفيش حركة ترجعها.",
+    },
+    "defects.error.undo_of_undo": {
+        "en": "The last change is itself an undo, so there is nothing further to undo.",
+        "ar": "آخر تغيير هو نفسه تراجع، فمفيش حاجة تانية ترجعها.",
+    },
+    # --- specialists: bulk import ---------------------------------------
+    "import.title": {"en": "Import a batch of reports", "ar": "استيراد دفعة بلاغات"},
+    "import.intro": {
+        "en": "A survey or a contractor's file, in one go. Every row enters the same "
+        "pipeline as a citizen's report: it is stored, grouped into a defect, counted "
+        "in an area and drawn on the map. A row with a photo gets the detector run on it.",
+        "ar": "ملف مسح ميداني أو ملف مقاول، مرة واحدة. كل صف بيدخل نفس مسار بلاغ "
+        "المواطن: بيتخزن، ويتجمع في عيب، ويتحسب في منطقة، ويظهر على الخريطة. "
+        "والصف اللي معاه صورة الموديل بيشتغل عليها.",
+    },
+    "import.columns": {
+        "en": "Columns: latitude, longitude (both required), type, note, date, photo. "
+        "Header names are read in English or Arabic, in any order, and a date without "
+        "a timezone is Cairo time.",
+        "ar": "الأعمدة: خط العرض وخط الطول (مطلوبين)، نوع الضرر، ملاحظة، التاريخ، "
+        "الصورة. أسماء الأعمدة تتقري بالعربي أو الإنجليزي وبأي ترتيب، "
+        "وأي تاريخ من غير توقيت بيتحسب بتوقيت القاهرة.",
+    },
+    "import.file": {"en": "Batch file (CSV or XLSX)", "ar": "ملف الدفعة (CSV أو XLSX)"},
+    "import.photos": {
+        "en": "Photos, named like the rows (optional)",
+        "ar": "الصور، بأسماء زي الصفوف (اختياري)",
+    },
+    "import.preview": {"en": "Read the file", "ar": "اقرا الملف"},
+    "import.confirm": {"en": "Import {n} reports", "ar": "استورد {n} بلاغ"},
+    "import.preview_title": {"en": "What will be imported", "ar": "اللي هيتستورد"},
+    "import.preview_side": {
+        "en": "{ready} of {total} rows ready",
+        "ar": "{ready} من {total} صف جاهز",
+    },
+    "import.note.hint": {
+        "en": "Rows with a bad location or an unreadable date are skipped. A warning "
+        "does not stop a row: it is imported without the photo or the type. Nothing "
+        "is written until you press import.",
+        "ar": "الصفوف اللي فيها مكان غلط أو تاريخ مش مفهوم بتتخطى. التنبيه مش بيمنع "
+        "الصف: بيتسجل من غير الصورة أو النوع. مفيش حاجة بتتكتب قبل ما تدوس استيراد.",
+    },
+    "import.progress": {
+        "en": "Importing {done} of {total}",
+        "ar": "بيستورد {done} من {total}",
+    },
+    "import.photo_too_big": {
+        "en": "Left out, too large for one batch: {names}",
+        "ar": "اتشالت لأنها كبيرة على دفعة واحدة: {names}",
+    },
+    "import.ignored_columns": {
+        "en": "Columns that were ignored: {names}",
+        "ar": "أعمدة اتجاهلت: {names}",
+    },
+    "import.unmatched_photos": {
+        "en": "Photos no row asked for: {names}",
+        "ar": "صور مفيش صف بيطلبها: {names}",
+    },
+    "import.result_title": {"en": "Import result", "ar": "نتيجة الاستيراد"},
+    "import.result_side": {"en": "{imported} imported", "ar": "{imported} اتسجل"},
+    "import.result.counts": {
+        "en": "{imported} imported, {skipped} skipped, {failed} failed.",
+        "ar": "{imported} اتسجل، {skipped} اتخطى، {failed} فشل.",
+    },
+    "import.result.none": {
+        "en": "No row in this file can be imported yet. Fix the file and read it again.",
+        "ar": "مفيش صف في الملف ده ينفع يتستورد دلوقتي. صلّح الملف واقراه تاني.",
+    },
+    "import.result.clear": {"en": "Clear the result", "ar": "امسح النتيجة"},
+    "import.col.row": {"en": "Row", "ar": "الصف"},
+    "import.col.location": {"en": "Location", "ar": "الموقع"},
+    "import.col.type": {"en": "Damage type", "ar": "نوع الضرر"},
+    "import.col.note": {"en": "Note", "ar": "ملاحظة"},
+    "import.col.date": {"en": "Date", "ar": "التاريخ"},
+    "import.col.status": {"en": "Status", "ar": "الحالة"},
+    "import.col.why": {"en": "Why", "ar": "السبب"},
+    "import.col.report": {"en": "Report", "ar": "البلاغ"},
+    "import.col.notes": {"en": "What happened", "ar": "اللي حصل"},
+    "import.status.ready": {"en": "Ready", "ar": "جاهز"},
+    "import.status.imported": {"en": "Imported", "ar": "اتسجل"},
+    "import.status.skipped": {"en": "Skipped", "ar": "اتخطى"},
+    "import.status.failed": {"en": "Failed", "ar": "فشل"},
+    "import.problem.latitude_missing": {
+        "en": "No latitude",
+        "ar": "مفيش خط عرض",
+    },
+    "import.problem.latitude_not_number": {
+        "en": "Latitude is not a number",
+        "ar": "خط العرض مش رقم",
+    },
+    "import.problem.latitude_out_of_range": {
+        "en": "Latitude is out of range",
+        "ar": "خط العرض بره النطاق",
+    },
+    "import.problem.longitude_missing": {
+        "en": "No longitude",
+        "ar": "مفيش خط طول",
+    },
+    "import.problem.longitude_not_number": {
+        "en": "Longitude is not a number",
+        "ar": "خط الطول مش رقم",
+    },
+    "import.problem.longitude_out_of_range": {
+        "en": "Longitude is out of range",
+        "ar": "خط الطول بره النطاق",
+    },
+    "import.problem.date_invalid": {
+        "en": "Date is not readable",
+        "ar": "التاريخ مش مفهوم",
+    },
+    "import.warning.type_unknown": {
+        "en": "Unknown damage type",
+        "ar": "نوع الضرر مش معروف",
+    },
+    "import.warning.note_truncated": {
+        "en": "Note was cut to 500 characters",
+        "ar": "الملاحظة اتقصت لـ 500 حرف",
+    },
+    "import.warning.photo_missing": {
+        "en": "Photo not uploaded",
+        "ar": "الصورة مش مرفوعة",
+    },
+    "import.warning.photo_unreadable": {
+        "en": "Photo could not be read",
+        "ar": "الصورة مش مقروءة",
+    },
+    "import.warning.detection_failed": {
+        "en": "The detector could not run",
+        "ar": "الموديل مشتغلش على الصورة",
+    },
+    "import.warning.type_mismatch": {
+        "en": "Photo shows another type",
+        "ar": "الصورة بتور نوع تاني",
+    },
+    "import.warning.possible_duplicate": {
+        "en": "Possible duplicate",
+        "ar": "تكرار محتمل",
+    },
+    "import.error.no_file": {
+        "en": "Choose a batch file first.",
+        "ar": "اختار ملف الدفعة الأول.",
+    },
+    "import.error.empty_file": {
+        "en": "The file is empty.",
+        "ar": "الملف فاضي.",
+    },
+    "import.error.unsupported_format": {
+        "en": "Only CSV and XLSX files are read.",
+        "ar": "بنقرا ملفات CSV و XLSX بس.",
+    },
+    "import.error.unreadable": {
+        "en": "The file could not be opened.",
+        "ar": "الملف مش اتفتح.",
+    },
+    "import.error.no_rows": {
+        "en": "The file has no rows under its header.",
+        "ar": "الملف مفيهوش صفوف تحت العنوان.",
+    },
+    "import.error.missing_columns": {
+        "en": "The file needs a latitude and a longitude column.",
+        "ar": "الملف محتاج عمود خط عرض وعمود خط طول.",
+    },
+    "import.error.too_many_rows": {
+        "en": "A batch is at most {n} rows. Split the file and import it in parts.",
+        "ar": "أقصى دفعة {n} صف. قسّم الملف واستورده على أجزاء.",
+    },
+    "import.error.xlsx_unavailable": {
+        "en": "Reading XLSX needs the openpyxl package. Export the sheet as CSV instead.",
+        "ar": "قراية XLSX محتاجة مكتبة openpyxl. صدّر الشيت CSV واستورده.",
+    },
+    # --- citizen: track one report --------------------------------------
+    "nav.track": {"en": "Track a report", "ar": "تابع بلاغك"},
+    "track.title": {"en": "Track your report", "ar": "تابع بلاغك"},
+    "track.eyebrow": {"en": "Citizen tracking", "ar": "متابعة البلاغ"},
+    "track.lede": {
+        "en": "Type the number you were given when you sent the report. No account, no "
+        "password.",
+        "ar": "اكتب الرقم اللي ظهرلك لما بعت البلاغ. مفيش حساب ولا باسورد.",
+    },
+    "track.number_label": {"en": "Report number", "ar": "رقم البلاغ"},
+    "track.number_example": {
+        "en": "Example: MTB-0007",
+        "ar": "مثال: MTB-0007",
+    },
+    "track.button": {"en": "Show my report", "ar": "وريني بلاغي"},
+    "track.invalid": {
+        "en": "That does not look like a report number. Try something like MTB-0007.",
+        "ar": "ده مش شكل رقم بلاغ. جرّب حاجة زي MTB-0007.",
+    },
+    "track.not_found": {
+        "en": "There is no report with the number {number}.",
+        "ar": "مفيش بلاغ بالرقم {number}.",
+    },
+    "track.not_found_hint": {
+        "en": "Check the number on the screen that appeared after you sent the report.",
+        "ar": "اتأكد من الرقم اللي كان في الشاشة اللي ظهرت بعد ما بعت البلاغ.",
+    },
+    "track.where_number": {
+        "en": "The number is shown once the report is sent, and it never changes.",
+        "ar": "الرقم بيظهر بعد ما البلاغ يتبعت، وما بيتغيّرش.",
+    },
+    "track.found_title": {"en": "Report {number}", "ar": "البلاغ {number}"},
+    "track.status.waiting": {
+        "en": "Waiting for a specialist",
+        "ar": "مستني مختص",
+    },
+    "track.status_line": {
+        "en": "Where it stands: {status}",
+        "ar": "واقف فين: {status}",
+    },
+    "track.field.date": {"en": "Sent", "ar": "اتبعت"},
+    "track.field.type": {"en": "What was found", "ar": "اللي اتلقى"},
+    "track.field.place": {"en": "Place", "ar": "المكان"},
+    "track.field.note": {"en": "Your note", "ar": "ملاحطتك"},
+    "track.open_map": {
+        "en": "Open the place on a map",
+        "ar": "افتح المكان على الخريطة",
+    },
+    "track.history_title": {
+        "en": "What happened so far",
+        "ar": "اللي حصل لحد دلوقتي",
+    },
+    "track.col.when": {"en": "When", "ar": "امتى"},
+    "track.col.move": {"en": "Change", "ar": "التغيير"},
+    # --- citizen: did the repair hold? ----------------------------------
+    "track.check.title": {"en": "Did the repair hold?", "ar": "الإصلاح صمد؟"},
+    "track.check.body": {
+        "en": "A specialist marked this defect fixed on {at}. Was the damage "
+        "actually repaired? You can answer once with this report number.",
+        "ar": "مختص سجّل إن العطل اتصلح يوم {at}. هل الضرر اتصلح فعلاً في "
+        "الشارع؟ تقدر ترد مرة واحدة برقم البلاغ ده.",
+    },
+    "track.check.yes": {"en": "Yes, it is fixed", "ar": "أيوه، اتصلح"},
+    "track.check.no": {"en": "No, still broken", "ar": "لأ، لسه بايظ"},
+    "track.check.answered_title": {"en": "Your answer", "ar": "ردّك"},
+    "track.check.answered": {
+        "en": "You answered on {at}.",
+        "ar": "ردّيت يوم {at}.",
+    },
+    "track.check.disputed_next": {
+        "en": "The defect went back to the maintenance team.",
+        "ar": "العطل رجع لفريق الصيانة.",
+    },
+    "track.check.thanks_confirmed": {
+        "en": "Thanks. Recorded on {at}: fixed.",
+        "ar": "شكراً. اتسجل يوم {at}: اتصلح.",
+    },
+    "track.check.thanks_disputed": {
+        "en": "Thanks. Recorded on {at}: still broken. The defect went back to "
+        "the maintenance team.",
+        "ar": "شكراً. اتسجل يوم {at}: لسه بايظ. العطل رجع لفريق الصيانة.",
+    },
+    "track.check.error.not_marked": {
+        "en": "This defect is not marked fixed, so there is nothing to confirm yet.",
+        "ar": "العطل مش متسجل إنه اتصلح، فمفيش حاجة تتأكد لسه.",
+    },
+    "track.check.error.already_answered": {
+        "en": "This report number has already answered for this defect.",
+        "ar": "رقم البلاغ ده رد قبل كده على العطل ده.",
+    },
+    "track.check.error.unknown_answer": {
+        "en": "That answer is not one of the two choices.",
+        "ar": "الرد ده مش واحد من الاختيارين.",
+    },
+    "track.check.error.no_report": {
+        "en": "An answer needs the report number it came from.",
+        "ar": "الرد محتاج رقم البلاغ اللي جه منه.",
+    },
+    "track.check.error.gone": {
+        "en": "This defect is no longer on the board, so the answer was not saved.",
+        "ar": "العطل ده مش موجود على اللوحة، فالرد ماتحفظش.",
+    },
+    # --- citizen: spam guard --------------------------------------------
+    "spam.blocked": {
+        "en": "Too many reports have come from this device in a short time "
+        "({limit} in a few minutes). Try again in about {minutes} minutes.",
+        "ar": "بلاغات كتيرة جاية من الجهاز ده في وقت قصير "
+        "({limit} في كام دقيقة). جرّب تاني بعد حوالي {minutes} دقيقة.",
+    },
+    "spam.blocked_hint": {
+        "en": "This only limits how many reports one device sends at once. A "
+        "report you already sent is never lost, and reporting another damaged "
+        "spot later works normally.",
+        "ar": "الحد ده على عدد البلاغات من جهاز واحد في وقت واحد بس. "
+        "أي بلاغ بعته قبل كده مش بيضيع، وتقدر تبلغ عن مكان تاني بعدين عادي.",
+    },
+    # --- specialists: CSV export ----------------------------------------
+    "export.title": {"en": "Export", "ar": "تصدير"},
+    "export.caption": {
+        "en": "The two tables as CSV, for a spreadsheet, a report or the "
+        "maintenance contractor. What you narrow to here is what the file holds.",
+        "ar": "الجدولين كملف CSV، للاكسل أو لتقرير أو لمقاول الصيانة. "
+        "اللي تضيقه هنا هو اللي هيكون في الملف.",
+    },
+    "export.filter_type": {
+        "en": "Damage type (all when empty)",
+        "ar": "نوع الضرر (الكل لو فاضي)",
+    },
+    "export.filter_status": {
+        "en": "Status (all when empty)",
+        "ar": "الحالة (الكل لو فاضي)",
+    },
+    "export.counts": {
+        "en": "In the files: {reports} reports, {defects} defects.",
+        "ar": "جوه الملفات: {reports} بلاغ، {defects} عيب.",
+    },
+    "export.narrowed_by": {
+        "en": "Damage types: {names}",
+        "ar": "أنواع الضرر: {names}",
+    },
+    "export.narrowed_by_status": {
+        "en": "Statuses: {names}",
+        "ar": "الحالات: {names}",
+    },
+    "export.reports_button": {
+        "en": "Download the reports",
+        "ar": "نزّل البلاغات",
+    },
+    "export.defects_button": {
+        "en": "Download the defects",
+        "ar": "نزّل العيوب",
+    },
+    "export.yes": {"en": "Yes", "ar": "أيوه"},
+    "export.no": {"en": "No", "ar": "لأ"},
+    "export.col.report": {"en": "Report", "ar": "البلاغ"},
+    "export.col.date": {"en": "Date (Cairo)", "ar": "التاريخ (القاهرة)"},
+    "export.col.type": {"en": "Damage type", "ar": "نوع الضرر"},
+    "export.col.latitude": {"en": "Latitude", "ar": "خط العرض"},
+    "export.col.longitude": {"en": "Longitude", "ar": "خط الطول"},
+    "export.col.defect_status": {"en": "Repair status", "ar": "حالة الإصلاح"},
+    "export.col.duplicate": {"en": "Possible duplicate", "ar": "تكرار محتمل"},
+    "export.col.note": {"en": "Note", "ar": "ملاحظة"},
+    "export.col.report_id": {"en": "Report ID", "ar": "معرّف البلاغ"},
+    "export.col.place": {"en": "Place", "ar": "المكان"},
+    "export.col.defect": {"en": "Defect", "ar": "العيب"},
+    "export.col.status": {"en": "Status", "ar": "الحالة"},
+    "export.col.priority": {"en": "Priority", "ar": "الأولوية"},
+    "export.col.reports": {"en": "Reports", "ar": "البلاغات"},
+    "export.col.age": {"en": "Age (days)", "ar": "العمر (يوم)"},
+    "export.col.first": {"en": "First report", "ar": "أول بلاغ"},
+    "export.col.last": {"en": "Last report", "ar": "آخر بلاغ"},
+    "export.col.defect_id": {"en": "Defect ID", "ar": "معرّف العيب"},
+    "track.no_history": {
+        "en": "Nothing has changed yet: a specialist has not looked at this report so far.",
+        "ar": "مفيش تغيير لسه: المختصين ما بصوش على البلاغ ده لحد دلوقتي.",
+    },
 }
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
