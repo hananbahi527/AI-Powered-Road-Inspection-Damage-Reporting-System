@@ -275,13 +275,17 @@ textarea,select,small,strong,em,b,td,th,summary,figcaption,time,code){
 .mt-card-head .mt-side{ font-size:.78rem; color:var(--mt-ink-3); }
 .mt-note{ font-size:.8rem !important; color:var(--mt-ink-3) !important; line-height:1.55 !important; margin:.35rem 0 0 !important; }
 /* Lines that sit on the page gradient rather than on a card - the tracking
-   field's example and the hint under its button - carry their own soft dark
-   backing and a lighter tone: --mt-ink-3 over the sand and cream bands is only
-   about 2:1, so the line reads as a smudge there. */
+   field's label and example, and the hint under its button. The theme's ink is
+   only about 1.6:1 against the sand and cream bands, so these are set in the
+   palette's darkest tone and bolded instead: plain text on the page, no box. */
 .mt-hint{
-  background:rgba(32,33,43,.86); border:1px solid var(--mt-line-soft);
-  border-radius:10px; padding:.55rem .8rem; margin:.45rem 0 0 !important;
-  color:var(--mt-ink-2) !important; font-size:.85rem !important; line-height:1.6 !important;
+  background:none; border:0; padding:0; margin:.45rem 0 0 !important;
+  color:var(--mt-canvas) !important; font-size:.9rem !important;
+  font-weight:600 !important; line-height:1.6 !important;
+}
+.st-key-track-form [data-testid="stWidgetLabel"] p{
+  color:var(--mt-canvas) !important; font-weight:700 !important;
+  font-size:.9rem !important; letter-spacing:.01em; line-height:1.5 !important;
 }
 /* The report number once a report is sent: the one thing the citizen must keep,
    so it gets its own block on the canvas instead of a line inside the success box. */
@@ -482,7 +486,7 @@ RTL_CSS = """
 /* Streamlit's own CSS pins these blocks to text-align:left, which leaves RTL
    text hugging the wrong edge and breaks the wrap of the storage note. */
 .mt-brand, .mt-brand span, .mt-brand-name, .mt-brand-sub,
-.mt-note, .mt-lede, .mt-card-head, .mt-steps{ text-align:start !important; }
+.mt-note, .mt-lede, .mt-hint, .mt-card-head, .mt-steps{ text-align:start !important; }
 .mt-table{ text-align:start; }
 """
 

@@ -115,3 +115,20 @@ def test_the_report_number_after_a_send_gets_its_own_block(monkeypatch, tmp_path
     assert "MTB-0007" in text
     assert "Report number" in text, "the block says what the number is"
     assert any("Report saved" in str(item.value) for item in app.success)
+
+
+# --- the lines on the gradient -------------------------------------------
+def test_the_gradient_lines_follow_the_page_direction(monkeypatch, tmp_path):
+    """Arabic puts the label, the example and the hint at the right edge.
+
+    Streamlit pins markdown blocks to text-align:left, so every line that sits
+    on the page gradient has to be listed in the rule that hands alignment back
+    to the page direction; .mt-hint is what the tracking field uses.
+    """
+    app = new_app(monkeypatch, tmp_path, lang="ar")
+    style = " ".join(str(item.value) for item in app.markdown if str(item.value).lstrip().startswith("<style"))
+    assert ".mt-hint" in style, "the tracking lines are styled"
+    rule = [line for line in style.splitlines() if "text-align:start !important" in line and ".mt-lede" in line]
+    assert rule, "the direction rule is still there"
+    assert ".mt-hint" in rule[0], "the tracking lines follow the page direction like the lede"
+    assert ".st-key-track-form" in style, "the field label on the gradient is styled too"

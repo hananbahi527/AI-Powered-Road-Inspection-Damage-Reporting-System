@@ -120,16 +120,17 @@ def render_track_page(lang: str) -> None:
     # "Press Enter to submit form" line over the field, and with a placeholder
     # in the box the two texts land on top of each other. The label sits above
     # the field, the example gets its own line, and the button submits.
-    value = st.text_input(
-        t("track.number_label", lang),
-        value=typed,
-        key="track_input",
-    )
-    html(
-        f"<p class='mt-hint' dir='{direction(lang)}'>"
-        f"{escape(t('track.number_example', lang))}</p>"
-    )
-    submitted = st.button(t("track.button", lang), type="primary")
+    with st.container(key="track-form"):
+        value = st.text_input(
+            t("track.number_label", lang),
+            value=typed,
+            key="track_input",
+        )
+        html(
+            f"<p class='mt-hint' dir='{direction(lang)}'>"
+            f"{escape(t('track.number_example', lang))}</p>"
+        )
+        submitted = st.button(t("track.button", lang), type="primary")
 
     number = track.parse_report_number(value)
     if submitted:
