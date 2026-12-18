@@ -55,9 +55,6 @@ Known and deliberately left for after the demo:
 - **Temporary files.** The upload directory is created with `tempfile.mkdtemp()` and is not removed afterwards.
 - **Duplicate record.** A report stores whether a possible duplicate exists, not which report matched it.
 - **Database tests.** There is no dedicated `tests/test_database.py`; the app-flow tests exercise the storage path indirectly.
-- **PR #13.** The separate map and duplicate modules from PR #13 are not integrated. This branch ships its own map and duplicate rule in `app/reporting/logic.py`.
-
-
 
 ## Overview
 
@@ -253,7 +250,11 @@ This tree shows the directories and files currently tracked in the repository. D
 │   │   └── detector.py          # YOLOv8s wrapper: load, infer, annotate
 │   ├── reporting/
 │   │   ├── __init__.py
-│   │   └── logic.py             # map html, duplicate rule, checkpoint download
+│   │   └── logic.py             # report rules, dashboard texts, checkpoint download
+│   ├── mapping/
+│   │   └── map_view.py          # the damage map
+│   ├── reports/
+│   │   └── duplicates.py        # the duplicate rule and distance
 │   ├── geolocate.py             # optional device location button
 │   ├── geolocate_asset/
 │   │   └── index.html           # the button component the browser runs
